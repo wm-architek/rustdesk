@@ -1067,7 +1067,9 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
 }
 
 pub fn check_software_update() {
-    if is_custom_client() {
+    // abcDesk: las versiones se distribuyen desde nuestro servidor (Descargas), no desde las publicaciones de
+    // RustDesk en GitHub: no se busca actualización allí.
+    if is_custom_client() || cfg!(not(test)) {
         return;
     }
     let opt = LocalConfig::get_option(keys::OPTION_ENABLE_CHECK_UPDATE);
@@ -1234,6 +1236,19 @@ pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
 #[inline]
 pub fn get_app_name() -> String {
     hbb_common::config::APP_NAME.read().unwrap().clone()
+}
+
+/// abcDesk: nombre que ve el usuario (ventanas, textos, bandeja). El nombre interno `APP_NAME` sigue siendo
+/// «RustDesk» porque de él dependen las rutas de configuración, IPC, servicios e instalación.
+pub const NOMBRE_VISIBLE: &str = "abcDesk";
+
+#[inline]
+pub fn get_display_name() -> String {
+    if is_rustdesk() {
+        NOMBRE_VISIBLE.to_owned()
+    } else {
+        get_app_name()
+    }
 }
 
 #[inline]

@@ -439,3 +439,62 @@ textarea.grey-text {
         font-size: 1em;
     }
 }
+
+/* ---------------------------------------------------------------- abcDesk */
+
+.app.abc-app {
+    flow: vertical;
+}
+
+.abc-top {
+    flow: horizontal;
+    border-spacing: 2em;
+    padding: 1.4em 1.6em;
+    background: color(bg);
+    border-bottom: color(border) 1px solid;
+}
+
+.abc-top > .your-desktop {
+    width: *;
+    max-width: 280px;
+}
+
+.abc-top .your-desktop input[type=text] {
+    font-size: 1.5em;
+    height: 1.4em;
+    font-weight: bold;
+    color: color(text);
+}
+
+.abc-acciones {
+    width: *;
+    text-align: right;
+    margin: * 0;
+}
+
+.abc-acciones > button {
+    margin-left: 1em;
+}
+
+button.abc-boton {
+    background: #e52420;
+    border-color: #e52420;
+    color: white;
+}
+
+button.abc-boton:hover {
+    background: #c81d1a;
+    border-color: #c81d1a;
+}
+
+.abc-avisos {
+    padding: 0 1.6em;
+}
+
+.abc-relleno {
+    height: *;
+}
+
+.abc-app > div.connect-status {
+    left: 0;
+}

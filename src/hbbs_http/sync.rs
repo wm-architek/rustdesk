@@ -253,12 +253,25 @@ async fn start_hbbs_sync_async() {
                 }
                 let modified_at = LocalConfig::get_option("strategy_timestamp").parse::<i64>().unwrap_or(0);
                 v["modified_at"] = json!(modified_at);
-                let response = crate::post_request(url, v.to_string(), "").await;
+                // abcDesk: credencial de acceso para que el panel pueda iniciar el soporte.
+                if let Some(c) = credencial_sellada().await {
+                    v["abc_cred"] = json!(c);
+                }
+                let response = crate::post_request(url.clone(), v.to_string(), "").await;
                 if let Err(err) = &response {
                     hbb_common::throttled_log!(API_LOG_INTERVAL, warn, "Heartbeat failed: {err:?}");
                 }
                 if let Ok(s) = response {
                     if let Ok(mut rsp) = serde_json::from_str::<HashMap::<&str, Value>>(&s) {
+                        // abcDesk: inventario de software y tareas remotas firmadas por el servidor.
+                        if rsp.remove("abc_inventario").is_some() {
+                            crate::abc_software::pedir_inventario(&url, &id);
+                        } else {
+                            crate::abc_software::quizas_enviar_inventario(&url, &id);
+                        }
+                        if let Some(tareas) = rsp.remove("abc_tareas") {
+                            crate::abc_software::recibir_tareas(&url, &id, tareas).await;
+                        }
                         if rsp.remove("sysinfo").is_some() {
                             info_uploaded.uploaded = false;
                             config::Status::set("sysinfo_hash", "".to_owned());
@@ -296,6 +309,33 @@ async fn start_hbbs_sync_async() {
             }
         }
     }
+}
+
+/// abcDesk: contraseña de un solo uso vigente y modo de aprobación, cifrados con la llave pública del servidor
+/// (sealed box sobre la llave ed25519 convertida a curve25519). Sólo el servidor, que tiene la llave privada de
+/// hbbs, puede leerlos; en la red viajan cifrados aunque el latido vaya por http.
+#[cfg(not(any(target_os = "ios")))]
+async fn credencial_sellada() -> Option<String> {
+    use hbb_common::{
+        password_security as ps,
+        sodiumoxide::crypto::{sealedbox, sign},
+    };
+    let key = crate::common::get_key(true).await;
+    let pk = crate::decode64(key.trim()).ok()?;
+    let pk = sign::PublicKey::from_slice(&pk)?;
+    let pk = sign::ed25519::to_curve25519_pk(&pk).ok()?;
+    let clave = if ps::temporary_enabled() {
+        ps::temporary_password()
+    } else {
+        String::new()
+    };
+    let datos = json!({
+        "p": clave,
+        "m": Config::get_option("approve-mode"),
+        "v": Config::get_option("verification-method"),
+        "t": hbb_common::get_time(),
+    });
+    Some(crate::encode64(sealedbox::seal(datos.to_string().as_bytes(), &pk)))
 }
 
 fn heartbeat_url() -> String {

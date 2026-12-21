@@ -265,8 +265,8 @@ webrtc-sctp = { git = "https://github.com/rustdesk-org/webrtc", rev = "e4e17990e
 
 [package.metadata.winres]
 LegalCopyright = "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved."
-ProductName = "RustDesk"
-FileDescription = "RustDesk Remote Desktop"
+ProductName = "abcDesk"
+FileDescription = "abcDesk - Soporte remoto abc"
 OriginalFilename = "rustdesk.exe"
 
 [target.'cfg(target_os="windows")'.build-dependencies]

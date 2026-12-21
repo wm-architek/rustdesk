@@ -250,7 +250,7 @@ pub fn make_menubar(host: Rc<Host>, is_index: bool) {
         let separator = NSMenuItem::separatorItem(nil).autorelease();
         app_menu.addItem_(separator);
         let quit_item = make_menu_item(
-            &format!("Quit {}", crate::get_app_name()),
+            &format!("Quit {}", crate::get_display_name()),
             "q",
             TERMINATE_TAG,
         );
@@ -273,5 +273,13 @@ pub fn make_menubar(host: Rc<Host>, is_index: bool) {
 pub fn show_dock() {
     unsafe {
         NSApp().setActivationPolicy_(NSApplicationActivationPolicyRegular);
+        // Icono de abcDesk en el Dock también cuando se ejecuta el binario sin empaquetar (.app).
+        let png: &[u8] = include_bytes!("../../res/mac-icon.png");
+        let data: id = msg_send![class!(NSData), dataWithBytes: png.as_ptr() as *const c_void length: png.len()];
+        let img: id = msg_send![class!(NSImage), alloc];
+        let img: id = msg_send![img, initWithData: data];
+        if img != nil {
+            let () = msg_send![NSApp(), setApplicationIconImage: img];
+        }
     }
 }

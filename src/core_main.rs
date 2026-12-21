@@ -105,6 +105,14 @@ pub fn core_main() -> Option<CoreMainAction> {
         }
         i += 1;
     }
+    // abcDesk (interfaz Sciter): un enlace `rustdesk://connection/new/<id>?password=<clave>` (el botón «Conectar»
+    // del panel) abre la sesión como `--connect <id> <clave>`.
+    #[cfg(not(feature = "flutter"))]
+    if args.len() == 1 {
+        if let Some(a) = enlace_a_conexion(&args[0]) {
+            args = a;
+        }
+    }
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     if args.is_empty() {
         #[cfg(target_os = "linux")]
@@ -768,6 +776,26 @@ fn import_config(path: &str) {
 /// invoke a new connection
 ///
 /// [Note]
+/// abcDesk: traduce `rustdesk://connection/new/<id>?password=<clave>` (también `rustdesk://<id>`) a los
+/// argumentos de la interfaz Sciter. Sólo acepta IDs de letras, números, `-` y `_`.
+#[cfg(not(feature = "flutter"))]
+fn enlace_a_conexion(arg: &str) -> Option<Vec<String>> {
+    let resto = arg.strip_prefix(&crate::get_uri_prefix())?;
+    let (ruta, query) = resto.split_once('?').unwrap_or((resto, ""));
+    let ruta = ruta.trim_end_matches('/');
+    let id = ruta.strip_prefix("connection/new/").unwrap_or(ruta);
+    if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return None;
+    }
+    let mut a = vec!["--connect".to_owned(), id.to_owned()];
+    for (k, v) in url::form_urlencoded::parse(query.as_bytes()) {
+        if k == "password" && !v.is_empty() {
+            a.push(v.into_owned());
+        }
+    }
+    Some(a)
+}
+
 /// this is for invoke new connection from dbus.
 /// If it returns [`None`], then the process will terminate, and flutter gui will not be started.
 /// If it returns [`Some`], then the process will continue, and flutter gui will be started.

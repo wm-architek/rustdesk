@@ -57,6 +57,12 @@ mod port_forward_mux;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod tray;
 
+#[cfg(not(any(target_os = "android", target_os = "ios", feature = "flutter")))]
+mod abc_soporte;
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+mod abc_software;
+
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod whiteboard;
 

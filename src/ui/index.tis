@@ -53,6 +53,90 @@ var svg_menu = <svg #menu viewBox="0 0 512 512">
 </svg>;
 var svg_refresh_password = <svg #refresh-password xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 2v6h6M2.66 15.57a10 10 0 1 0 .57-8.38"/></svg>;
 
+// ---------------------------------------------------------------- abcDesk: modo administrador
+// Este cliente es para recibir soporte: el control de otros equipos (y los ajustes) queda oculto.
+// 0 = sólo ID y contraseña; 1 = se tecleó a+b+c+1 y se muestra el botón «Administrador»;
+// 2 = clave de administrador verificada: se muestra el control remoto. Siempre parte en 0.
+var abc_modo = 0;
+var abc_orden = "";
+var abc_ultimo = 0;
+var abc_juntas = [];
+
+function abc_es_campo_editable(el) {
+    if (!el) return false;
+    if (el.tag != "input" && el.tag != "textarea") return false;
+    return el.attributes["readonly"] === undefined;
+}
+
+// a+b+c+1: las cuatro teclas a la vez (en menos de 0,6 s) o en orden en menos de 3 s.
+// No actúa mientras se escribe en un campo de texto ni con Ctrl, Cmd o Alt.
+function abc_tecla(evt) {
+    if (abc_modo != 0) return false;
+    if (evt.shortcutKey || evt.altKey) return false;
+    if (abc_es_campo_editable(view.focus)) return false;
+    var k = String.fromCharCode(evt.keyCode).toLowerCase();
+    if ("abc1".indexOf(k) < 0) { abc_orden = ""; abc_juntas = []; return false; }
+    var ahora = getTime();
+    if (ahora - abc_ultimo > 3000) abc_orden = "";
+    abc_ultimo = ahora;
+    abc_orden = abc_orden + k;
+    if (abc_orden.length > 4) abc_orden = abc_orden.substring(abc_orden.length - 4);
+    var recientes = [];
+    for (var x in abc_juntas) if (ahora - x[1] < 600 && x[0] != k) recientes.push(x);
+    recientes.push([k, ahora]);
+    abc_juntas = recientes;
+    var todas = abc_juntas.length == 4;
+    if (abc_orden == "abc1" || todas) {
+        abc_orden = ""; abc_juntas = [];
+        abc_modo = 1;
+        app.update();
+        return true;
+    }
+    return false;
+}
+
+function self.onKey(evt) {
+    if (evt.type == Event.KEY_CHAR) return abc_tecla(evt);
+    return false;
+}
+
+function abc_pedir_clave() {
+    msgbox("custom-abc-admin", "Administrador", <div .form .set-password>
+            <div>Ingrese la clave de administrador.</div>
+            <div><span>{translate('Password')}:</span><PasswordComponent /></div>
+        </div>, "", function(res=null, show_progress) {
+        if (!res) return;
+        var clave = (res.password || "").trim();
+        if (!clave) return "Ingrese la clave.";
+        show_progress();
+        handler.abc_verificar_clave(clave);
+        function revisar() {
+            var r = handler.abc_estado_clave();
+            if (r == " ") { self.timer(0.2s, revisar); return; }
+            if (r == "OK") {
+                show_progress(-1);
+                abc_modo = 2;
+                app.update();
+                myIdMenu.update();
+                if (passwordArea) passwordArea.update();
+            } else {
+                show_progress(false, r);
+            }
+        }
+        revisar();
+        return " ";
+    }, msgbox_default_height, get_msgbox_width(420));
+}
+
+function abc_bloquear() {
+    abc_modo = 0;
+    app.multipleSessions = undefined;
+    app.remote_id = undefined;
+    app.update();
+    myIdMenu.update();
+    if (passwordArea) passwordArea.update();
+}
+
 var my_id = handler.get_id();
 function get_id() {
   my_id = handler.get_id();
@@ -506,7 +590,7 @@ class MyIdMenu: Reactor.Component {
     function render() {
         return <div #myid>
             {this.renderPop()}
-            ID{svg_menu}
+            ID{abc_modo == 2 ? svg_menu : ""}
         </div>;
     }
 
@@ -548,7 +632,7 @@ class MyIdMenu: Reactor.Component {
                 <li #allow-darktheme><span>{svg_checkmark}</span>{translate('Dark Theme')}</li>
                 <Languages />
                 {disable_installation ? "" : <li #allow-auto-update><span>{svg_checkmark}</span>{translate('Auto update')}</li>} 
-                <li #about>{translate('About')} {" "}{handler.get_app_name()}</li>
+                <li #about>{translate('About')} {" "}{handler.get_display_name()}</li>
             </menu>
         </popup>;
     }
@@ -598,12 +682,11 @@ class MyIdMenu: Reactor.Component {
     }
 
     function showAbout() {
-        var name = handler.get_app_name();
+        var name = handler.get_display_name();
         msgbox("custom-nocancel-nook-hasclose", translate("About") + " " + name, "<div style='line-height: 2em'> \
             <div>Version: " + handler.get_version() + " \
             <div>Fingerprint: " + handler.get_fingerprint() + " \
-            <div .link .custom-event url='https://rustdesk.com/privacy.html'>" + translate("Privacy Statement") + "</div> \
-            <div .link .custom-event url='https://rustdesk.com'>" + translate("Website") + "</div> \
+            <div>Cliente de soporte remoto de abc, basado en RustDesk (código abierto, AGPL-3.0).</div> \
 	    <div style='background: #2c8cff; color: white; padding: 1em; margin-top: 1em;'>Copyright &copy; 2026 Purslane Tech Pte. Ltd.\
             <br />" + handler.get_license() + " \
             <p style='font-weight: bold'>" + translate("Slogan_tip") + "</p>\
@@ -713,23 +796,23 @@ class App: Reactor.Component
         var is_can_screen_recording = handler.is_can_screen_recording(false);
         var show_install_daemon = is_win && !disable_installation && !outgoing_only && !service_stopped &&
             handler.is_installed() && !handler.is_installed_daemon(false);
+        // abcDesk: ID y contraseña arriba; debajo los avisos. El control remoto sólo en modo administrador.
+        var control_remoto = !incoming_only && abc_modo == 2;
         return
-            <div .app>
-                    <div .left-pane style={incoming_only ? "width:*" : ""}>
-                    <div>
-                        {is_custom_client && handler.get_builtin_option("hide-powered-by-me") != "Y" ? <div .link #powered-by style="opacity:0.5;font-size:0.8em;text-decoration:underline">{translate('powered_by_me')}</div> : ""}
-                        <div .title style="flow:horizontal; position:relative; height:1.6em; line-height:1.6em">
-                            <span>{translate('Your Desktop')}</span>
-                            {outgoing_only ? <span .link #open-settings style="position:absolute; right:0; bottom:0; transform:scale(0.6); transform-origin:right bottom; opacity:0.85">{svg_menu}</span> : ""}
-                        </div>
-                        <div .lighter-text>{outgoing_only ? translate('outgoing_only_desk_tip') : translate('desk_tip')}</div>
-                        {outgoing_only ? <div style="position:absolute; left:-10000px; top:-10000px; width:0; height:0; overflow:hidden"><MyIdMenu /></div> : ""}
-                        {!outgoing_only && <div .your-desktop>
-                            <MyIdMenu />
-                            {key_confirmed ? <input type="text" readonly value={formatId(get_id())}/> : translate("Generating ...")}
-                        </div>}
-                        {!outgoing_only && <PasswordArea />}
+            <div .app .abc-app>
+                <div .abc-top>
+                    {outgoing_only ? <div style="position:absolute; left:-10000px; top:-10000px; width:0; height:0; overflow:hidden"><MyIdMenu /></div> : ""}
+                    {!outgoing_only && <div .your-desktop .abc-id>
+                        <MyIdMenu />
+                        {key_confirmed ? <input type="text" readonly value={formatId(get_id())}/> : translate("Generating ...")}
+                    </div>}
+                    {!outgoing_only && <PasswordArea />}
+                    <div .abc-acciones>
+                        {abc_modo == 1 ? <button .button .abc-boton #abc-admin>Administrador</button> : ""}
+                        {abc_modo == 2 ? <button .button .outline #abc-bloquear>Ocultar control remoto</button> : ""}
                     </div>
+                </div>
+                <div .abc-avisos>
                     {(!is_win || handler.is_installed() || disable_installation) ? "" : <InstallMe />}
                     {software_update_url && !disable_installation && !show_install_daemon ? <UpdateMe /> : ""}
                     {!show_install_daemon && is_win && handler.is_installed() && !software_update_url && handler.is_installed_lower_version() && !disable_installation ? <UpgradeMe /> : ""}
@@ -739,9 +822,8 @@ class App: Reactor.Component
                     {system_error ? <SystemError /> : ""}
                     {!system_error && handler.is_login_wayland() && !handler.current_is_wayland() ? <FixWayland /> : ""}
                     {!system_error && handler.current_is_wayland() ? <ModifyDefaultLogin /> : ""}
-                    {incoming_only ? <ConnectStatus @{this.connect_status} /> : ""}
                 </div>
-                {!incoming_only && <div .right-pane>
+                {control_remoto ? <div .right-pane>
                     <div .right-content>
                         <div .card-connect>
                             <div .title>{translate('Control Remote Desktop')}</div>
@@ -753,10 +835,18 @@ class App: Reactor.Component
                         </div>
                         <MultipleSessions @{this.multipleSessions} />
                     </div>
-                    {!outgoing_only ? <ConnectStatus @{this.connect_status} /> : ""}
-                </div>}
+                </div> : <div .abc-relleno />}
+                <ConnectStatus @{this.connect_status} />
                 <div #overlay style="position: absolute;size:*;background:black;opacity:0.5;display:none" />
             </div>; 
+    }
+
+    event click $(button#abc-admin) {
+        abc_pedir_clave();
+    }
+
+    event click $(button#abc-bloquear) {
+        abc_bloquear();
     }
 
     event click $(button#connect) {
@@ -828,7 +918,7 @@ class UpdateMe: Reactor.Component {
         var update_or_download = "download"; // !is_win ? "download" : "update";
         return <div .install-me>
             <div>{translate('Status')}</div>
-            <div>There is a newer version of {handler.get_app_name()} ({handler.get_new_version()}) available.</div>
+            <div>Hay una versión nueva de {handler.get_display_name()} ({handler.get_new_version()}).</div>
             {is_custom_client
                 ? <div style="font-size: 1em; font-weight: normal; text-align: left; padding-top: 1em;">{translate('Enable \"Auto update\" or contact your administrator for the latest version.')}</div>
                 : <div #install-me.link>{translate('Click to ' + update_or_download)}</div>}
@@ -1071,7 +1161,7 @@ class PasswordArea: Reactor.Component {
             <div .password style="flow:horizontal">
                 {this.renderPop()}
                 <PasswordEyeArea />
-                {!disable_settings && svg_edit}
+                {!disable_settings && abc_modo == 2 && svg_edit}
             </div>
         </div>;
     }
@@ -1396,7 +1486,7 @@ function self.ready() {
     } else {
         centerize(scaleIt(incoming_only ? incoming_only_width : 800), scaleIt(incoming_only ? 390 : 600));
     }
-    if (!handler.get_remote_id()) {
+    if (!handler.get_remote_id() && $(#remote_id)) {
         view.focus = $(#remote_id);
     }
     refreshCurrentUser();
@@ -1408,6 +1498,7 @@ function showAbout() {
 }
 
 function showSettings() {
+    if (abc_modo != 2) return; // ajustes sólo en modo administrador
     if ($(#overlay).style#display == 'block') return;
     var menu = myIdMenu.$(menu#config-options);
     var anchor = $(#open-settings);
