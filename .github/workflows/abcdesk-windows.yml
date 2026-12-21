@@ -4,9 +4,17 @@ name: abcDesk - Windows (Sciter)
 # y publica el ejecutable portable como artefacto. Basado en el job build-for-windows-sciter de flutter-build.yml.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - abcdesk
 
+# contents: write sólo para publicar el ejecutable en la versión preliminar «abcdesk-windows».
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: abcdesk-windows
+  cancel-in-progress: true
 
 env:
   LLVM_VERSION: "15.0.6"
@@ -104,3 +112,12 @@ jobs:
           path: ./Salida/abcdesk-*.exe
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publicar en la versión preliminar abcdesk-windows
+        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
+        with:
+          prerelease: true
+          tag_name: abcdesk-windows
+          name: abcDesk para Windows (preliminar)
+          body: "Cliente abcDesk para Windows (Sciter, x86). Compilado desde la rama abcdesk, commit ${{ github.sha }}."
+          files: ./Salida/abcdesk-*.exe
