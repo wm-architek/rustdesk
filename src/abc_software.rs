@@ -397,6 +397,9 @@ pub async fn recibir_tareas(url_latido: &str, id: &str, tareas: Value) {
 
 fn ejecutar(url_latido: &str, d: &Value) -> Result<String, String> {
     let accion = d["accion"].as_str().unwrap_or_default();
+    if accion == "diagnostico" {
+        return crate::abc_diagnostico::ejecutar(url_latido, d, d["equipo"].as_str().unwrap_or_default());
+    }
     if accion == "instalar" {
         return instalar(url_latido, &d["paquete"]);
     }
