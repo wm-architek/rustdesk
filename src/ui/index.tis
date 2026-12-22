@@ -151,6 +151,68 @@ function get_msgbox_width(width=500) {
     return width;
 }
 
+// ---------------------------------------------------------------- abcDesk: datos del dispositivo
+// Rust refresca cada minuto (cada 5 minutos si CPU o memoria > 90 %); aquí sólo se lee la última muestra.
+var abc_datos = {};
+function abc_leer_datos() {
+    var d = {};
+    try { d = JSON.parse(handler.abc_datos_equipo() || "{}"); } catch(e) { d = {}; }
+    var cambio = (d.hora || "") != (abc_datos.hora || "");
+    abc_datos = d;
+    if (cambio && app) app.update();
+    self.timer(d.hora ? 10s : 1s, abc_leer_datos);
+}
+function abc_icono(tipo) {
+    var p = {
+        equipo: "M3 4h18v12H3zM8 20h8M12 16v4",
+        usuario: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6",
+        ip: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+        mac: "M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4",
+        adaptador: "M4 10h16v6H4zM7 16v3M12 16v3M17 16v3M8 10V6h8v4",
+        wifi: "M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01",
+        estado: "M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4",
+        vpn: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",
+        bateria: "M3 8h15v8H3zM21 11v2M6 11h6v2H6z",
+        memoria: "M3 8h18v8H3zM7 8v8M11 8v8M15 8v8M3 19h18",
+        cpu: "M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4",
+    };
+    return <svg .abc-icono xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={p[tipo] || p.equipo} /></svg>;
+}
+class DatosEquipo: Reactor.Component {
+    function item(tipo, etiqueta, valor, clase = "") {
+        return <li class={clase}>{abc_icono(tipo)}<span .abc-etq>{etiqueta}</span><span .abc-val>{valor || "—"}</span></li>;
+    }
+    function render() {
+        var d = abc_datos;
+        if (!d.hora) return <div .abc-datos><div .abc-cargando>Leyendo datos del dispositivo…</div></div>;
+        var r = d.red || {};
+        var v = d.vpn || {};
+        var b = d.bateria || {};
+        var m = d.memoria || {};
+        var c = d.cpu || {};
+        var vpn = v.activa ? "Activa" + ((v.nombres || []).length ? " · " + v.nombres.join(", ") : "") + ((v.interfaces || []).length ? " · " + v.interfaces.join(", ") : "") : "Sin VPN";
+        var bat = b.presente ? (b.nivel !== undefined && b.nivel !== null ? b.nivel + " %" : "") + (b.estado ? " · " + b.estado : "") : (b.corriente ? "Sin batería (conectado a corriente)" : "Sin batería");
+        var alto = function(x) { return x > 90 ? "abc-alto" : ""; };
+        return <div .abc-datos>
+            <div .abc-datos-titulo>Datos del dispositivo</div>
+            <ul .abc-lista>
+                {this.item("equipo", "Hostname", d.hostname)}
+                {this.item("usuario", "Usuario", d.usuario)}
+                {this.item("ip", "Dirección IP", r.ip)}
+                {this.item("mac", "Dirección MAC", r.mac)}
+                {this.item("adaptador", "Adaptador de red", r.adaptador ? r.adaptador + (r.interfaz && r.adaptador != r.interfaz ? " (" + r.interfaz + ")" : "") : "")}
+                {r.wifi ? this.item("wifi", "Red Wi-Fi", r.ssid || "(no disponible)") : ""}
+                {this.item("estado", "Estado de conexión", r.estado, r.conectado ? "abc-ok" : "abc-mal")}
+                {this.item("vpn", "VPN", vpn, v.activa ? "abc-ok" : "")}
+                {this.item("bateria", "Batería", bat)}
+                {this.item("memoria", "Memoria", m.uso + " % (" + m.usadaGb + " de " + m.totalGb + " GB)", alto(m.uso))}
+                {this.item("cpu", "CPU", c.uso + " % (" + c.nucleos + " núcleos)", alto(c.uso))}
+            </ul>
+            <div .abc-datos-pie>Actualizado {d.hora} · próxima en {d.siguienteSeg >= 300 ? "5 min (uso alto)" : "1 min"}</div>
+        </div>;
+    }
+}
+
 class ConnectStatus: Reactor.Component {
     function render() {
         return
@@ -835,7 +897,7 @@ class App: Reactor.Component
                         </div>
                         <MultipleSessions @{this.multipleSessions} />
                     </div>
-                </div> : <div .abc-relleno />}
+                </div> : <DatosEquipo />}
                 <ConnectStatus @{this.connect_status} />
                 <div #overlay style="position: absolute;size:*;background:black;opacity:0.5;display:none" />
             </div>; 
@@ -1475,6 +1537,7 @@ function self.closing() {
 }
 
 function self.ready() {
+    abc_leer_datos();
     var r = handler.get_size();
     if (isReasonableSize(r) && r[2] > 0) {
         var (sx, sy, sw, sh) = view.screenBox(#workarea, #rectw);

@@ -105,7 +105,7 @@ pub fn core_main() -> Option<CoreMainAction> {
         }
         i += 1;
     }
-    // abcDesk (interfaz Sciter): un enlace `rustdesk://connection/new/<id>?password=<clave>` (el botón «Conectar»
+    // abcDesk (interfaz Sciter): un enlace `abcdesk://connection/new/<id>?password=<clave>` (el botón «Conectar»
     // del panel) abre la sesión como `--connect <id> <clave>`.
     #[cfg(not(feature = "flutter"))]
     if args.len() == 1 {
@@ -203,7 +203,7 @@ pub fn core_main() -> Option<CoreMainAction> {
 
     // linux uni (url) go here.
     #[cfg(all(target_os = "linux", feature = "flutter"))]
-    if args.len() > 0 && args[0].starts_with(&crate::get_uri_prefix()) {
+    if args.len() > 0 && crate::common::quitar_prefijo_uri(&args[0]).is_some() {
         return try_send_by_dbus(args[0].clone()).map(CoreMainAction::StartUi);
     }
 
@@ -776,11 +776,11 @@ fn import_config(path: &str) {
 /// invoke a new connection
 ///
 /// [Note]
-/// abcDesk: traduce `rustdesk://connection/new/<id>?password=<clave>` (también `rustdesk://<id>`) a los
+/// abcDesk: traduce `abcdesk://connection/new/<id>?password=<clave>` (también `abcdesk://<id>` y el heredado `rustdesk://`) a los
 /// argumentos de la interfaz Sciter. Sólo acepta IDs de letras, números, `-` y `_`.
 #[cfg(not(feature = "flutter"))]
 fn enlace_a_conexion(arg: &str) -> Option<Vec<String>> {
-    let resto = arg.strip_prefix(&crate::get_uri_prefix())?;
+    let resto = crate::common::quitar_prefijo_uri(arg)?;
     let (ruta, query) = resto.split_once('?').unwrap_or((resto, ""));
     let ruta = ruta.trim_end_matches('/');
     let id = ruta.strip_prefix("connection/new/").unwrap_or(ruta);

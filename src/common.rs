@@ -1258,7 +1258,27 @@ pub fn is_rustdesk() -> bool {
 
 #[inline]
 pub fn get_uri_prefix() -> String {
-    format!("{}://", get_app_name().to_lowercase())
+    // abcDesk: esquema propio, independiente del nombre interno de la aplicación.
+    URI_ESQUEMA.to_owned() + "://"
+}
+
+/// abcDesk: esquema de enlaces (`abcdesk://`). Se registra en el sistema al instalar.
+pub const URI_ESQUEMA: &str = "abcdesk";
+
+/// abcDesk: esquema heredado que se sigue aceptando al abrir enlaces.
+pub const URI_PREFIJO_HEREDADO: &str = "rustdesk://";
+
+/// abcDesk: normaliza `rustdesk://…` a `abcdesk://…`; devuelve el resto si coincide alguno.
+pub fn quitar_prefijo_uri(arg: &str) -> Option<&str> {
+    let p = get_uri_prefix();
+    if arg.len() >= p.len() && arg[..p.len()].eq_ignore_ascii_case(&p) {
+        return Some(&arg[p.len()..]);
+    }
+    let h = URI_PREFIJO_HEREDADO;
+    if arg.len() >= h.len() && arg[..h.len()].eq_ignore_ascii_case(h) {
+        return Some(&arg[h.len()..]);
+    }
+    None
 }
 
 #[cfg(target_os = "macos")]
@@ -2703,11 +2723,10 @@ pub fn read_custom_client(config: &str) {
 
 #[inline]
 pub fn is_empty_uni_link(arg: &str) -> bool {
-    let prefix = crate::get_uri_prefix();
-    if !arg.starts_with(&prefix) {
-        return false;
+    match quitar_prefijo_uri(arg) {
+        Some(resto) => resto.chars().all(|c| c == '/'),
+        None => false,
     }
-    arg[prefix.len()..].chars().all(|c| c == '/')
 }
 
 pub fn get_hwid() -> Bytes {

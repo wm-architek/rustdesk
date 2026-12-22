@@ -637,6 +637,11 @@ impl UI {
         crate::abc_soporte::iniciar_verificacion(clave)
     }
 
+    /// Datos del dispositivo (JSON) para la lista de la ventana principal (ver `abc_equipo`).
+    fn abc_datos_equipo(&self) -> String {
+        crate::abc_equipo::datos_json()
+    }
+
     fn abc_estado_clave(&self) -> String {
         crate::abc_soporte::resultado()
     }
@@ -817,6 +822,7 @@ impl sciter::EventHandler for UI {
         fn get_async_job_status();
         fn abc_verificar_clave(String);
         fn abc_estado_clave();
+        fn abc_datos_equipo();
         fn post_request(String, String, String);
         fn is_ok_change_id();
         fn create_shortcut(String);

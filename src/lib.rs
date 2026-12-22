@@ -65,6 +65,8 @@ mod abc_software;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod abc_diagnostico;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+mod abc_equipo;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod whiteboard;

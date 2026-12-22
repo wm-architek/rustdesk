@@ -70,15 +70,15 @@
 			</Component>
 
 			<Component Id="Product.Registry.URLProtocol" Guid="565BE3F8-23A7-4B9D-B0DE-6D51CC86FC0B">
-				<RegistryKey Root="HKCR" Key="$(var.ProductLower)">
+				<RegistryKey Root="HKCR" Key="abcdesk">
 					<RegistryValue Type="string" Name="URL Protocol" Value="" />
 				</RegistryKey>
 			</Component>
 
 			<Component Id="Product.Registry.Command" Guid="BC8D581C-5960-4843-93DC-E347CD43BD49">
-				<RegistryKey Root="HKCR" Key="$(var.ProductLower)\shell" />
-				<RegistryKey Root="HKCR" Key="$(var.ProductLower)\shell\open" />
-				<RegistryKey Root="HKCR" Key="$(var.ProductLower)\shell\open\command">
+				<RegistryKey Root="HKCR" Key="abcdesk\shell" />
+				<RegistryKey Root="HKCR" Key="abcdesk\shell\open" />
+				<RegistryKey Root="HKCR" Key="abcdesk\shell\open\command">
 					<RegistryValue Type="string" Value='"[INSTALLFOLDER_INNER]$(var.Product).exe" "%1"' />
 				</RegistryKey>
 			</Component>

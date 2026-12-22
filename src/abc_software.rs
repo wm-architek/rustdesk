@@ -401,7 +401,7 @@ fn ejecutar(url_latido: &str, d: &Value) -> Result<String, String> {
         return crate::abc_diagnostico::ejecutar(url_latido, d, d["equipo"].as_str().unwrap_or_default());
     }
     if accion == "instalar" {
-        return instalar(url_latido, &d["paquete"]);
+        return instalar(url_latido, &d["paquete"], d["equipo"].as_str().unwrap_or_default());
     }
     let clave = d["app"]["clave"].as_str().unwrap_or_default();
     // La aplicación debe estar en el inventario actual del propio equipo.
@@ -499,8 +499,9 @@ fn desinstalar(app: &App) -> Result<String, String> {
     }
 }
 
-/// Descarga un paquete publicado en el servidor (sólo `/descargas/<archivo>`), verifica su SHA-256 e instala.
-fn instalar(url_latido: &str, p: &Value) -> Result<String, String> {
+/// Descarga un paquete del servidor (`/descargas/<archivo>` o `/api/abc/repositorio/<archivo>`), verifica su
+/// SHA-256 e instala.
+fn instalar(url_latido: &str, p: &Value, id: &str) -> Result<String, String> {
     let archivo = p["archivo"].as_str().unwrap_or_default();
     let sha = p["sha256"].as_str().unwrap_or_default().to_lowercase();
     let argumentos = p["argumentos"].as_str().unwrap_or_default();
@@ -513,11 +514,22 @@ fn instalar(url_latido: &str, p: &Value) -> Result<String, String> {
     let dir = std::env::temp_dir().join(format!("abcdesk-paquete-{}", hbb_common::get_time()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let local = dir.join(archivo);
-    let url = format!("{}/descargas/{}", base(url_latido), archivo);
+    // Origen «repositorio»: paquetes de instalación remota, sólo para el equipo con la tarea (cabeceras id/uuid).
+    // Origen «descargas» (o sin origen, tareas antiguas): instaladores públicos de /descargas.
+    let repositorio = p["origen"].as_str() == Some("repositorio");
+    let url = if repositorio {
+        format!("{}/api/abc/repositorio/{}", base(url_latido), archivo)
+    } else {
+        format!("{}/descargas/{}", base(url_latido), archivo)
+    };
     let r = (|| {
-        let mut resp = crate::hbbs_http::create_http_client(hbb_common::tls::TlsType::Rustls, false)
+        let mut req = crate::hbbs_http::create_http_client(hbb_common::tls::TlsType::Rustls, false)
             .get(&url)
-            .timeout(Duration::from_secs(30 * 60))
+            .timeout(Duration::from_secs(30 * 60));
+        if repositorio {
+            req = req.header("x-abc-id", id).header("x-abc-uuid", crate::encode64(hbb_common::get_uuid()));
+        }
+        let mut resp = req
             .send()
             .map_err(|e| format!("no se pudo descargar el paquete: {e}"))?;
         if !resp.status().is_success() {

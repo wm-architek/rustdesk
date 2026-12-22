@@ -495,6 +495,52 @@ button.abc-boton:hover {
     height: *;
 }
 
+.abc-datos {
+    height: *;
+    overflow-y: auto;
+    padding: 0.8em 1.6em 2.4em 1.6em;
+}
+.abc-datos-titulo {
+    font-weight: bold;
+    color: color(text);
+    margin-bottom: 0.5em;
+}
+ul.abc-lista {
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+}
+ul.abc-lista > li {
+    flow: horizontal;
+    padding: 0.35em 0;
+    border-bottom: color(border) 1px solid;
+    vertical-align: middle;
+}
+ul.abc-lista > li > svg.abc-icono {
+    size: 16px;
+    margin-right: 0.7em;
+    color: #e52420;
+    vertical-align: middle;
+}
+ul.abc-lista > li > .abc-etq {
+    width: 11em;
+    color: color(light-text);
+}
+ul.abc-lista > li > .abc-val {
+    width: *;
+    color: color(text);
+    overflow-x: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+ul.abc-lista > li.abc-ok > .abc-val { color: #1e8e3e; }
+ul.abc-lista > li.abc-mal > .abc-val { color: #c81d1a; }
+ul.abc-lista > li.abc-alto > .abc-val { color: #c81d1a; font-weight: bold; }
+.abc-datos-pie, .abc-cargando {
+    margin-top: 0.6em;
+    font-size: 0.9em;
+    color: color(light-text);
+}
 .abc-app > div.connect-status {
     left: 0;
 }
