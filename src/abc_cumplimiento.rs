@@ -73,7 +73,8 @@ pub fn en_latido(url_latido: &str, id: &str, version: Option<String>) {
                     version = v;
                     politicas = p;
                 }
-                Err(e) => log::warn!("abc: no se pudo obtener el listado de cumplimiento: {e}"),
+                // Sin conexión: se usa el último listado guardado; no se registra el fallo.
+                Err(_) => {}
             }
         }
         if politicas.is_array() {
@@ -151,7 +152,6 @@ fn informar(url: &str, id: &str, r: &Value) {
         "id": id, "uuid": crate::encode64(hbb_common::get_uuid()),
         "version": r["version"], "cumple": r["cumple"], "resultados": r["resultados"], "validadoEn": r["validadoEn"],
     });
-    if let Err(e) = crate::post_request_sync(format!("{}/api/abc/cumplimiento/resultado", base(url)), cuerpo.to_string(), "") {
-        log::warn!("abc: no se pudo informar el cumplimiento: {e}");
-    }
+    // Si falla, se informa en la próxima validación (sin registrar el fallo).
+    let _ = crate::post_request_sync(format!("{}/api/abc/cumplimiento/resultado", base(url)), cuerpo.to_string(), "");
 }

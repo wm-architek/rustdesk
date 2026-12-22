@@ -33,7 +33,7 @@ macro_rules! configure_http_client {
                         builder = builder.use_preconfigured_tls(client_config);
                     }
                     Err(e) => {
-                        hbb_common::log::error!("Failed to get client config: {}", e);
+                        hbb_common::log::debug!("Failed to get client config: {}", e);
                     }
                 }
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -181,7 +181,7 @@ fn create_http_client_with_url_(
         if e.is_request() {
             match (tls_type, is_tls_type_cached, danger_accept_invalid_cert) {
                 (TlsType::Rustls, _, None) => {
-                    log::warn!(
+                    log::debug!(
                         "Failed to connect to server {} with rustls-tls: {:?}, trying accept invalid cert",
                         tls_url,
                         e
@@ -196,7 +196,7 @@ fn create_http_client_with_url_(
                     );
                 }
                 (TlsType::Rustls, false, Some(_)) => {
-                    log::warn!(
+                    log::debug!(
                         "Failed to connect to server {} with rustls-tls: {:?}, trying native-tls",
                         tls_url,
                         e
@@ -211,7 +211,7 @@ fn create_http_client_with_url_(
                     );
                 }
                 (TlsType::NativeTls, _, None) => {
-                    log::warn!(
+                    log::debug!(
                         "Failed to connect to server {} with native-tls: {:?}, trying accept invalid cert",
                         tls_url,
                         e
@@ -226,7 +226,7 @@ fn create_http_client_with_url_(
                     );
                 }
                 _ => {
-                    log::error!(
+                    log::debug!(
                         "Failed to connect to server {} with {:?}, err: {:?}.",
                         tls_url,
                         tls_type,
@@ -235,7 +235,7 @@ fn create_http_client_with_url_(
                 }
             }
         } else {
-            log::warn!(
+            log::debug!(
                 "Failed to connect to server {} with {:?}, err: {}.",
                 tls_url,
                 tls_type,
@@ -319,7 +319,7 @@ async fn create_http_client_async_with_url_(
     if let Err(e) = client.head(url).send().await {
         match (tls_type, is_tls_type_cached, danger_accept_invalid_cert) {
             (TlsType::Rustls, _, None) => {
-                log::warn!(
+                log::debug!(
                     "Failed to connect to server {} with rustls-tls: {:?}, trying accept invalid cert",
                     tls_url,
                     e
@@ -335,7 +335,7 @@ async fn create_http_client_async_with_url_(
                 .await;
             }
             (TlsType::Rustls, false, Some(_)) => {
-                log::warn!(
+                log::debug!(
                     "Failed to connect to server {} with rustls-tls: {:?}, trying native-tls",
                     tls_url,
                     e
@@ -351,7 +351,7 @@ async fn create_http_client_async_with_url_(
                 .await;
             }
             (TlsType::NativeTls, _, None) => {
-                log::warn!(
+                log::debug!(
                     "Failed to connect to server {} with native-tls: {:?}, trying accept invalid cert",
                     tls_url,
                     e
@@ -367,7 +367,7 @@ async fn create_http_client_async_with_url_(
                 .await;
             }
             _ => {
-                log::error!(
+                log::debug!(
                     "Failed to connect to server {} with {:?}, err: {:?}.",
                     tls_url,
                     tls_type,

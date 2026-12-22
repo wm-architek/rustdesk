@@ -1,7 +1,7 @@
 //! abcDesk: datos del dispositivo para la ventana principal (hostname, usuario, red, VPN, batería, memoria y CPU).
 //!
-//! Un hilo en segundo plano recoge los datos cada minuto; si la CPU o la memoria superan el 90 %, espera cinco
-//! minutos para no sumar carga. La interfaz sólo lee la última muestra (`datos_json`), sin bloquear.
+//! Un hilo en segundo plano recoge los datos cada 5 minutos. La interfaz sólo lee la última muestra
+//! (`datos_json`), sin bloquear.
 use hbb_common::sysinfo::System;
 use serde_json::{json, Value};
 use std::{
@@ -10,9 +10,7 @@ use std::{
     time::Duration,
 };
 
-const NORMAL: Duration = Duration::from_secs(60);
-const CARGADO: Duration = Duration::from_secs(300);
-const UMBRAL: f64 = 90.0;
+const CADA: Duration = Duration::from_secs(300);
 
 static INICIO: Once = Once::new();
 static ULTIMO: Mutex<Option<Value>> = Mutex::new(None);
@@ -23,13 +21,9 @@ pub fn datos_json() -> String {
         std::thread::spawn(|| {
             let mut sys = System::new();
             loop {
-                let d = recoger(&mut sys);
-                let cpu = d["cpu"]["uso"].as_f64().unwrap_or(0.0);
-                let mem = d["memoria"]["uso"].as_f64().unwrap_or(0.0);
-                let espera = if cpu > UMBRAL || mem > UMBRAL { CARGADO } else { NORMAL };
-                let mut d = d;
+                let mut d = recoger(&mut sys);
+                let espera = CADA;
                 d["siguienteSeg"] = json!(espera.as_secs());
-                hbb_common::log::info!("abc_equipo: muestra tomada, próxima en {} s: {}", espera.as_secs(), d);
                 *ULTIMO.lock().unwrap() = Some(d);
                 std::thread::sleep(espera);
             }

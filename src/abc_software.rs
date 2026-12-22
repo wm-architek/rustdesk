@@ -299,7 +299,8 @@ fn enviar_inventario(url_latido: String, id: String) {
         });
         match crate::post_request_sync(format!("{}/api/abc/inventario", base(&url_latido)), cuerpo.to_string(), "") {
             Ok(_) => log::info!("abc: inventario enviado ({} aplicaciones, {} ms)", apps.len(), t0.elapsed().as_millis()),
-            Err(e) => log::warn!("abc: no se pudo enviar el inventario: {e}"),
+            // Sin conexión con el servidor: se reintenta en el próximo ciclo, sin registrar el fallo.
+            Err(_) => {}
         }
         *ENVIANDO.lock().unwrap() = false;
     });
@@ -386,9 +387,8 @@ pub async fn recibir_tareas(url_latido: &str, id: &str, tareas: Value) {
                 log::warn!("abc: tarea {tid} falló: {detalle}");
             }
             let cuerpo = json!({ "id": id, "uuid": crate::encode64(hbb_common::get_uuid()), "tarea": tid, "ok": ok, "detalle": detalle });
-            if let Err(e) = crate::post_request_sync(format!("{}/api/abc/tarea", base(&url)), cuerpo.to_string(), "") {
-                log::warn!("abc: no se pudo informar la tarea {tid}: {e}");
-            }
+            // Si el servidor no responde, el panel reenvía la tarea y el equipo vuelve a informar (sin registrar el fallo).
+            let _ = crate::post_request_sync(format!("{}/api/abc/tarea", base(&url)), cuerpo.to_string(), "");
             std::thread::sleep(Duration::from_secs(2));
             enviar_inventario(url, id);
         });

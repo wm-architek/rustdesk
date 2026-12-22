@@ -152,7 +152,7 @@ function get_msgbox_width(width=500) {
 }
 
 // ---------------------------------------------------------------- abcDesk: datos del dispositivo
-// Rust refresca cada minuto (cada 5 minutos si CPU o memoria > 90 %); aquí sólo se lee la última muestra.
+// Rust refresca cada 5 minutos; aquí sólo se lee la última muestra.
 var abc_datos = {};
 var abc_cumplimiento_txt = "";
 var svg_abc_copiar = <svg .abc-copiar-ico xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9h11v11H9zM5 15H4V4h11v1" /></svg>;
@@ -230,7 +230,7 @@ class DatosEquipo: Reactor.Component {
                 {this.item("memoria", "Memoria", m.usoTxt + " % (" + m.usadaGb + " de " + m.totalGb + " GB)", alto(m.uso))}
                 {this.item("cpu", "CPU", c.usoTxt + " % (" + c.nucleos + " núcleos)", alto(c.uso))}
             </ul>
-            <div .abc-datos-pie>Actualizado {d.hora} · próxima en {d.siguienteSeg >= 300 ? "5 min (uso alto)" : "1 min"}</div>
+            <div .abc-datos-pie>Actualizado {d.hora} · se actualiza cada 5 minutos</div>
         </div>;
     }
 }

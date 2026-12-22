@@ -258,9 +258,7 @@ async fn start_hbbs_sync_async() {
                     v["abc_cred"] = json!(c);
                 }
                 let response = crate::post_request(url.clone(), v.to_string(), "").await;
-                if let Err(err) = &response {
-                    hbb_common::throttled_log!(API_LOG_INTERVAL, warn, "Heartbeat failed: {err:?}");
-                }
+                // abcDesk: si el servidor no responde, el latido se reintenta sin registrar el fallo.
                 if let Ok(s) = response {
                     if let Ok(mut rsp) = serde_json::from_str::<HashMap::<&str, Value>>(&s) {
                         // abcDesk: inventario de software y tareas remotas firmadas por el servidor.
