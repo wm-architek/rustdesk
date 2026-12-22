@@ -269,6 +269,9 @@ async fn start_hbbs_sync_async() {
                         } else {
                             crate::abc_software::quizas_enviar_inventario(&url, &id);
                         }
+                        // Periféricos: cada hora o cuando el panel los pide.
+                        let pedido_perifericos = rsp.remove("abc_perifericos").is_some();
+                        crate::abc_perifericos::en_latido(&url, &id, pedido_perifericos);
                         if let Some(c) = rsp.remove("abc_clave_cierre") {
                             crate::abc_cierre::recibir(c, &id).await;
                         }

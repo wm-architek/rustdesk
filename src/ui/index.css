@@ -647,6 +647,45 @@ ol.abc-pasos .abc-paso {
     overflow-y: auto;
     padding: 0.8em 1.6em 2.4em 1.6em;
 }
+.abc-tabs-datos {
+    flow: horizontal;
+    border-bottom: #e5e7eb 1px solid;
+    margin-bottom: 0.4em;
+}
+.abc-tabs-datos > span.abc-tab-datos {
+    padding: 0.3em 0.9em 0.4em 0;
+    margin-right: 0.9em;
+    cursor: pointer;
+    color: #6b7280;
+    font-weight: bold;
+    border-bottom: transparent 2px solid;
+}
+.abc-tabs-datos > span.abc-tab-datos.activa {
+    color: #c81d1a;
+    border-bottom: #e52420 2px solid;
+}
+.abc-det {
+    color: #6b7280;
+    font-weight: normal;
+}
+.abc-aviso-mac {
+    flow: horizontal;
+    margin-top: 0.7em;
+    padding: 8px 10px;
+    border: #fde68a 1px solid;
+    border-radius: 6px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 0.9em;
+}
+.abc-aviso-mac > svg {
+    size: 16px;
+    margin-right: 0.5em;
+    color: #d97706;
+}
+.abc-aviso-mac > span {
+    width: *;
+}
 .abc-datos-titulo {
     font-weight: bold;
     color: color(text);

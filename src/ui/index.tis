@@ -210,8 +210,29 @@ function abc_icono(tipo) {
         bateria: "M3 8h15v8H3zM21 11v2M6 11h6v2H6z",
         memoria: "M3 8h18v8H3zM7 8v8M11 8v8M15 8v8M3 19h18",
         cpu: "M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4",
+        teclado: "M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",
+        raton: "M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6zM12 7v4",
+        camara: "M3 7h4l2-3h6l2 3h4v12H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+        audio: "M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z",
+        impresora: "M6 9V2h12v7M6 18H4v-7h16v7h-2M6 14h12v8H6z",
+        bluetooth: "M7 7l10 10-5 5V2l5 5L7 17",
+        usb: "M12 2v14M8 6l4-4 4 4M7 12h4M13 9h4v3M12 16a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+        aviso: "M12 3l10 18H2zM12 10v5M12 18h.01",
     };
     return <svg .abc-icono xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={p[tipo] || p.equipo} /></svg>;
+}
+var abc_vista = "datos";
+function abc_icono_periferico(tipo) {
+    var t = (tipo || "").toLowerCase();
+    if (t.indexOf("teclado") >= 0) return abc_icono("teclado");
+    if (t.indexOf("mouse") >= 0) return abc_icono("raton");
+    if (t.indexOf("monitor") >= 0) return abc_icono("equipo");
+    if (t.indexOf("cámara") >= 0) return abc_icono("camara");
+    if (t.indexOf("audio") >= 0 || t.indexOf("micr") >= 0) return abc_icono("audio");
+    if (t.indexOf("impresora") >= 0) return abc_icono("impresora");
+    if (t.indexOf("bluetooth") >= 0) return abc_icono("bluetooth");
+    if (t.indexOf("almacen") >= 0) return abc_icono("memoria");
+    return abc_icono("usb");
 }
 class DatosEquipo: Reactor.Component {
     function item(tipo, etiqueta, valor, clase = "") {
@@ -231,9 +252,51 @@ class DatosEquipo: Reactor.Component {
         }
         return true;
     }
+    event click $(span.abc-tab-datos) (_, el) {
+        abc_vista = el.attributes["vista"];
+        if (abc_vista == "perifericos") this.vigilar();
+        this.update();
+        return true;
+    }
+    event click $(#abc-detectar) {
+        handler.abc_detectar_perifericos();
+        this.vigilar();
+        this.update();
+        return true;
+    }
+    function vigilar() {
+        var me = this;
+        self.timer(1s, function() {
+            var p = {};
+            try { p = JSON.parse(handler.abc_perifericos() || "{}"); } catch(e) {}
+            me.update();
+            if (p.cargando && abc_vista == "perifericos") me.vigilar();
+        });
+    }
+    function pestanas() {
+        var t = function(k, txt) { return <span class={"abc-tab-datos" + (abc_vista == k ? " activa" : "")} vista={k}>{txt}</span>; };
+        return <div .abc-tabs-datos>{t("datos", "Datos del dispositivo")}{t("perifericos", "Periféricos")}</div>;
+    }
+    function render_perifericos() {
+        var p = {};
+        try { p = JSON.parse(handler.abc_perifericos() || "{}"); } catch(e) { p = {}; }
+        var lista = p.lista || [];
+        var cuerpo;
+        if (!lista.length) cuerpo = <div .abc-cargando>{p.cargando || !p.hora ? "Detectando periféricos…" : "No se detectaron periféricos."}</div>;
+        else cuerpo = <ul .abc-lista>{lista.map(function(x) {
+            var det = [x.fabricante, x.conexion, x.estado].filter(function(s) { return s && s.length; }).join(" · ");
+            return <li>{abc_icono_periferico(x.tipo)}<span .abc-etq>{x.tipo}</span><span .abc-val title={x.id || ""}>{x.nombre}{det ? <span .abc-det>{" · " + det}</span> : ""}</span></li>;
+        })}</ul>;
+        return <div .abc-datos>
+            {this.pestanas()}
+            {cuerpo}
+            <div .abc-datos-pie>{lista.length ? lista.length + " dispositivos" : ""}{p.hora ? " · detectados " + p.hora : ""} · <span #abc-detectar .link>{p.cargando ? "Detectando…" : "Actualizar"}</span></div>
+        </div>;
+    }
     function render() {
+        if (abc_vista == "perifericos") return this.render_perifericos();
         var d = abc_datos;
-        if (!d.hora) return <div .abc-datos><div .abc-cargando>Leyendo datos del dispositivo…</div></div>;
+        if (!d.hora) return <div .abc-datos>{this.pestanas()}<div .abc-cargando>Leyendo datos del dispositivo…</div></div>;
         var r = d.red || {};
         var v = d.vpn || {};
         var b = d.bateria || {};
@@ -244,8 +307,9 @@ class DatosEquipo: Reactor.Component {
         var dom = d.dominio || {};
         var dominio = dom.nombre ? dom.nombre + (dom.tipo ? " (" + dom.tipo + ")" : "") : (dom.tipo || "");
         var alto = function(x) { return x > 90 ? "abc-alto" : ""; };
+        var mac = d.mac || {};
         return <div .abc-datos>
-            <div .abc-datos-titulo>Datos del dispositivo</div>
+            {this.pestanas()}
             <ul .abc-lista>
                 {this.item("equipo", "Hostname", d.hostname)}
                 {this.item("dominio", "Dominio", dominio)}
@@ -260,6 +324,7 @@ class DatosEquipo: Reactor.Component {
                 {this.item("memoria", "Memoria", m.usoTxt + " % (" + m.usadaGb + " de " + m.totalGb + " GB)", alto(m.uso))}
                 {this.item("cpu", "CPU", c.usoTxt + " % (" + c.nucleos + " núcleos)", alto(c.uso))}
             </ul>
+            {mac.rotativa ? <div .abc-aviso-mac>{abc_icono("aviso")}<span>Su dirección MAC está configurada para rotar{mac.macFisica ? " (dirección física " + mac.macFisica + ")" : ""}. {mac.nota}</span></div> : ""}
             <div .abc-datos-pie>Actualizado {d.hora} · se actualiza cada 5 minutos</div>
         </div>;
     }

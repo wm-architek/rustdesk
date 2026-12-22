@@ -676,6 +676,15 @@ impl UI {
         });
     }
 
+    /// Periféricos detectados en este equipo (JSON) y detección inmediata.
+    fn abc_perifericos(&self) -> String {
+        crate::abc_perifericos::datos_ui_json()
+    }
+
+    fn abc_detectar_perifericos(&self) {
+        crate::abc_perifericos::detectar_ui(true);
+    }
+
     fn abc_estado_clave(&self) -> String {
         crate::abc_soporte::resultado()
     }
@@ -856,6 +865,8 @@ impl sciter::EventHandler for UI {
         fn get_async_job_status();
         fn abc_verificar_clave(String);
         fn abc_estado_clave();
+        fn abc_perifericos();
+        fn abc_detectar_perifericos();
         fn abc_modo_salir();
         fn abc_verificar_cierre(String);
         fn abc_salir_completo();

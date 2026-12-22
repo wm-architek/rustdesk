@@ -73,6 +73,8 @@ mod abc_cumplimiento;
 mod abc_cierre;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod abc_escritorio;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+mod abc_perifericos;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod whiteboard;

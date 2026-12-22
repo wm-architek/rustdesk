@@ -147,6 +147,7 @@ fn recoger(sys: &mut System) -> Value {
     json!({
         "hostname": crate::common::hostname(),
         "dominio": dominio(),
+        "mac": crate::abc_perifericos::info_mac(),
         "usuario": crate::platform::get_active_username(),
         "red": red,
         "vpn": vpn(),
