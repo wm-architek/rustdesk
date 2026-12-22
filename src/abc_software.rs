@@ -336,7 +336,7 @@ fn marcar_hecha(id: &str) {
 }
 
 /// Verifica la firma de una tarea con la llave del servidor y devuelve sus datos.
-fn verificar(t: &Value, pk: &sign::PublicKey) -> Option<Value> {
+pub(crate) fn verificar(t: &Value, pk: &sign::PublicKey) -> Option<Value> {
     let datos = t["datos"].as_str()?;
     let firma = crate::decode64(t["firma"].as_str()?).ok()?;
     let firma: [u8; 64] = firma.as_slice().try_into().ok()?;
@@ -375,7 +375,9 @@ pub async fn recibir_tareas(url_latido: &str, id: &str, tareas: Value) {
         EN_CURSO.lock().unwrap().push(tid.clone());
         let (url, id) = (url_latido.to_owned(), id.to_owned());
         std::thread::spawn(move || {
-            log::info!("abc: tarea {tid}: {} {}", d["accion"].as_str().unwrap_or("?"), d["app"]["nombre"].as_str().or(d["paquete"]["archivo"].as_str()).unwrap_or(""));
+            if d["accion"].as_str() != Some("aviso") {
+                log::info!("abc: tarea {tid}: {} {}", d["accion"].as_str().unwrap_or("?"), d["app"]["nombre"].as_str().or(d["paquete"]["archivo"].as_str()).unwrap_or(""));
+            }
             let r = ejecutar(&url, &d);
             marcar_hecha(&tid);
             EN_CURSO.lock().unwrap().retain(|x| x != &tid);
@@ -389,8 +391,10 @@ pub async fn recibir_tareas(url_latido: &str, id: &str, tareas: Value) {
             let cuerpo = json!({ "id": id, "uuid": crate::encode64(hbb_common::get_uuid()), "tarea": tid, "ok": ok, "detalle": detalle });
             // Si el servidor no responde, el panel reenvía la tarea y el equipo vuelve a informar (sin registrar el fallo).
             let _ = crate::post_request_sync(format!("{}/api/abc/tarea", base(&url)), cuerpo.to_string(), "");
-            std::thread::sleep(Duration::from_secs(2));
-            enviar_inventario(url, id);
+            if !matches!(d["accion"].as_str(), Some("aviso") | Some("escritorio") | Some("diagnostico")) {
+                std::thread::sleep(Duration::from_secs(2));
+                enviar_inventario(url, id);
+            }
         });
     }
 }
@@ -402,6 +406,20 @@ fn ejecutar(url_latido: &str, d: &Value) -> Result<String, String> {
     }
     if accion == "instalar" {
         return instalar(url_latido, &d["paquete"], d["equipo"].as_str().unwrap_or_default());
+    }
+    if accion == "escritorio" {
+        return crate::abc_escritorio::iniciar(url_latido, d, d["equipo"].as_str().unwrap_or_default());
+    }
+    if accion == "aviso" {
+        // El servidor informa quién (usuario del panel) se conecta de forma remota a este equipo.
+        let s = &d["soporte"];
+        log::info!(
+            "abc: conexión remota de soporte: {} <{}> desde el panel ({})",
+            s["nombre"].as_str().unwrap_or("?"),
+            s["email"].as_str().unwrap_or("?"),
+            s["via"].as_str().unwrap_or("abcDesk"),
+        );
+        return Ok("Aviso registrado en el equipo.".into());
     }
     let clave = d["app"]["clave"].as_str().unwrap_or_default();
     // La aplicación debe estar en el inventario actual del propio equipo.

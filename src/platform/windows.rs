@@ -1650,7 +1650,6 @@ fn get_after_install(
     reg add HKEY_CLASSES_ROOT\\{esquema}\\shell\\open /f
     reg add HKEY_CLASSES_ROOT\\{esquema}\\shell\\open\\command /f
     reg add HKEY_CLASSES_ROOT\\{esquema}\\shell\\open\\command /f /ve /t REG_SZ /d \"\\\"{nested_exe}\\\" \\\"%%1\\\"\"
-    reg delete HKEY_CLASSES_ROOT\\{ext} /f
     reg add HKEY_CLASSES_ROOT\\.{ext} /f /v FIREWALLRULES /t REG_SZ /d \"{firewall_rules}\"
     if not \"%errorlevel%\"==\"0\" echo WARNING: Failed to save FIREWALLRULES. Continuing installation; future upgrades may use the default. 1>&2
     if \"{firewall_rules}\"==\"1\" (
@@ -1891,7 +1890,6 @@ fn get_before_uninstall(kill_self: bool) -> ResultType<String> {
     taskkill /F /IM {broker_exe}
     taskkill /F /IM {app_name}.exe{filter}
     reg delete HKEY_CLASSES_ROOT\\.{ext} /f
-    reg delete HKEY_CLASSES_ROOT\\{ext} /f
     reg delete HKEY_CLASSES_ROOT\\{esquema} /f
     netsh advfirewall firewall delete rule name=\"{app_name} Service\"
     ",

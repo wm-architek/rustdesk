@@ -1,12 +1,9 @@
 use crate::client::translate;
-#[cfg(windows)]
 use crate::ipc::Data;
-#[cfg(windows)]
 use hbb_common::tokio;
 use hbb_common::{allow_err, log};
 use base::config::keys;
 use std::sync::{Arc, Mutex};
-#[cfg(windows)]
 use std::time::Duration;
 
 pub fn start_tray() {
@@ -58,27 +55,20 @@ fn make_tray() -> hbb_common::ResultType<()> {
         let rgba = image.into_raw();
         (rgba, width, height)
     };
+    // abcDesk: ícono verde mientras hay una conexión remota (sesión abcDesk o escritorio web).
+    let icon_verde = tray_icon::Icon::from_rgba(en_verde(&icon_rgba), icon_width, icon_height)
+        .context("Failed to open icon")?;
     let icon = tray_icon::Icon::from_rgba(icon_rgba, icon_width, icon_height)
         .context("Failed to open icon")?;
 
     let mut event_loop = EventLoopBuilder::new().build();
 
     let tray_menu = Menu::new();
-    let hide_stop_service = crate::ui_interface::get_builtin_option(
-        keys::OPTION_HIDE_STOP_SERVICE,
-    ) == "Y";
-    // The tray icon is only shown when the service is running, so we don't need to check
-    // the `stop-service` option here.
-    let quit_i = if !hide_stop_service {
-        Some(MenuItem::new(translate("Stop service".to_owned()), true, None))
-    } else {
-        None
-    };
-    let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
+    // abcDesk: «Salir» pide la clave de administración (en la ventana) antes de cerrar todo.
+    let quit_i: Option<MenuItem> = Some(MenuItem::new("Salir…", true, None));
+    let open_i = MenuItem::new(format!("Abrir {}", crate::get_display_name()), true, None);
     if let Some(quit_i) = &quit_i {
         tray_menu.append_items(&[&open_i, quit_i]).ok();
-    } else {
-        tray_menu.append_items(&[&open_i]).ok();
     }
     let tooltip = |count: usize| {
         if count == 0 {
@@ -100,7 +90,6 @@ fn make_tray() -> hbb_common::ResultType<()> {
 
     let menu_channel = MenuEvent::receiver();
     let tray_channel = TrayEvent::receiver();
-    #[cfg(windows)]
     let (ipc_sender, ipc_receiver) = std::sync::mpsc::channel::<Data>();
 
     let open_func = move || {
@@ -129,7 +118,6 @@ fn make_tray() -> hbb_common::ResultType<()> {
         }
     };
 
-    #[cfg(windows)]
     std::thread::spawn(move || {
         start_query_session_count(ipc_sender.clone());
     });
@@ -190,32 +178,7 @@ fn make_tray() -> hbb_common::ResultType<()> {
         if let Ok(event) = menu_channel.try_recv() {
             if let Some(quit_i) = &quit_i {
                 if event.id == quit_i.id() {
-                    /* failed in windows, seems no permission to check system process
-                    if !crate::check_process("--server", false) {
-                        *control_flow = ControlFlow::Exit;
-                        return;
-                    }
-                    */
-                    // Remove the icon first: on success `uninstall_service()` ends
-                    // this process with `std::process::exit`, which skips the
-                    // destructor that would remove it, leaving a ghost icon behind.
-                    #[cfg(windows)]
-                    let _ = _tray_icon
-                        .lock()
-                        .unwrap()
-                        .as_mut()
-                        .map(|t| t.set_visible(false));
-                    if !crate::platform::uninstall_service(false, false) {
-                        *control_flow = ControlFlow::Exit;
-                    }
-                    // Still alive, so stopping the service failed or was cancelled
-                    // in the UAC prompt. Show the icon again.
-                    #[cfg(windows)]
-                    let _ = _tray_icon
-                        .lock()
-                        .unwrap()
-                        .as_mut()
-                        .map(|t| t.set_visible(true));
+                    crate::run_me(vec!["--abc-salir"]).ok();
                 } else if event.id == open_i.id() {
                     open_func();
                 }
@@ -246,15 +209,23 @@ fn make_tray() -> hbb_common::ResultType<()> {
             }
         }
 
-        #[cfg(windows)]
         if let Ok(data) = ipc_receiver.try_recv() {
             match data {
                 Data::ControlledSessionCount(count) => {
-                    _tray_icon
-                        .lock()
-                        .unwrap()
-                        .as_mut()
-                        .map(|t| t.set_tooltip(Some(tooltip(count))));
+                    if let Some(t) = _tray_icon.lock().unwrap().as_mut() {
+                        t.set_tooltip(Some(tooltip(count))).ok();
+                        // Verde (a color, no plantilla) con conexión remota; normal sin conexión.
+                        log::info!("abc: ícono de la barra {} ({count} conexiones remotas)", if count > 0 { "en verde" } else { "normal" });
+                        if count > 0 {
+                            t.set_icon(Some(icon_verde.clone())).ok();
+                            #[cfg(target_os = "macos")]
+                            t.set_icon_as_template(false);
+                        } else {
+                            t.set_icon(Some(icon.clone())).ok();
+                            #[cfg(target_os = "macos")]
+                            t.set_icon_as_template(true);
+                        }
+                    }
                 }
                 _ => {}
             }
@@ -262,7 +233,6 @@ fn make_tray() -> hbb_common::ResultType<()> {
     });
 }
 
-#[cfg(windows)]
 #[tokio::main(flavor = "current_thread")]
 async fn start_query_session_count(sender: std::sync::mpsc::Sender<Data>) {
     let mut last_count = 0;
@@ -273,8 +243,7 @@ async fn start_query_session_count(sender: std::sync::mpsc::Sender<Data>) {
                 tokio::select! {
                     res = c.next() => {
                         match res {
-                            Err(err) => {
-                                log::error!("ipc connection closed: {}", err);
+                            Err(_) => {
                                 break;
                             }
 
@@ -315,4 +284,26 @@ fn load_icon_from_asset() -> Option<image::DynamicImage> {
         }
     }
     None
+}
+
+/// abcDesk: el mismo ícono en verde. Los píxeles de color (el rojo de la «D») y los de la plantilla negra de macOS
+/// pasan a verde; los blancos y la transparencia se mantienen.
+fn en_verde(rgba: &[u8]) -> Vec<u8> {
+    let mut v = rgba.to_vec();
+    for p in v.chunks_exact_mut(4) {
+        let (r, g, b, a) = (p[0] as i32, p[1] as i32, p[2] as i32, p[3]);
+        if a == 0 {
+            continue;
+        }
+        let blanco = r > 200 && g > 200 && b > 200;
+        if blanco {
+            continue;
+        }
+        // Mantiene la luminosidad relativa del píxel al teñirlo de verde (#10B981).
+        let l = ((r.max(g).max(b)) as f32 / 255.0).max(0.55);
+        p[0] = (16.0 * l) as u8;
+        p[1] = (185.0 * l) as u8;
+        p[2] = (129.0 * l) as u8;
+    }
+    v
 }

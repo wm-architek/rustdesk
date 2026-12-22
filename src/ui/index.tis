@@ -128,6 +128,36 @@ function abc_pedir_clave() {
     }, msgbox_default_height, get_msgbox_width(420));
 }
 
+// abcDesk: cierre completo con la clave de administración (la define el servidor central).
+function abc_pedir_salir() {
+    msgbox("custom-abc-salir", "Salir de abcDesk", <div .form .set-password>
+            <div>Para cerrar abcDesk por completo ingrese la clave de administración. Mientras esté cerrado, Soporte no podrá conectarse a este equipo.</div>
+            <div><span>Clave:</span><PasswordComponent /></div>
+        </div>, "", function(res=null, show_progress) {
+        if (!res) {
+            if (handler.abc_modo_salir()) view.close();
+            return;
+        }
+        var clave = (res.password || "").trim();
+        if (!clave) return "Ingrese la clave.";
+        var r = handler.abc_verificar_cierre(clave);
+        if (r == "OK") { handler.abc_salir_completo(); return; }
+        if (r == "MAL") return "Clave incorrecta.";
+        if (r == "ESPERA") return "Demasiados intentos. Espere un minuto.";
+        // Sin clave definida en el servidor: se valida con la clave de administrador (gateway).
+        show_progress();
+        handler.abc_verificar_clave(clave);
+        function revisar() {
+            var e = handler.abc_estado_clave();
+            if (e == " ") { self.timer(0.2s, revisar); return; }
+            if (e == "OK") { handler.abc_salir_completo(); }
+            else show_progress(false, e);
+        }
+        revisar();
+        return " ";
+    }, msgbox_default_height + 20, get_msgbox_width(460));
+}
+
 function abc_bloquear() {
     abc_modo = 0;
     app.multipleSessions = undefined;
@@ -1665,6 +1695,8 @@ function self.closing() {
 
 function self.ready() {
     abc_leer_datos();
+    if (handler.abc_modo_salir()) self.timer(300ms, abc_pedir_salir);
+    else handler.abc_al_iniciar();
     var r = handler.get_size();
     if (isReasonableSize(r) && r[2] > 0) {
         var (sx, sy, sw, sh) = view.screenBox(#workarea, #rectw);

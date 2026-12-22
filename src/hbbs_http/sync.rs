@@ -257,6 +257,8 @@ async fn start_hbbs_sync_async() {
                 if let Some(c) = credencial_sellada().await {
                     v["abc_cred"] = json!(c);
                 }
+                // abcDesk: versión de la clave de cierre guardada (el servidor sólo envía una nueva si cambió).
+                v["abc_cierre_ver"] = json!(crate::abc_cierre::version());
                 let response = crate::post_request(url.clone(), v.to_string(), "").await;
                 // abcDesk: si el servidor no responde, el latido se reintenta sin registrar el fallo.
                 if let Ok(s) = response {
@@ -266,6 +268,9 @@ async fn start_hbbs_sync_async() {
                             crate::abc_software::pedir_inventario(&url, &id);
                         } else {
                             crate::abc_software::quizas_enviar_inventario(&url, &id);
+                        }
+                        if let Some(c) = rsp.remove("abc_clave_cierre") {
+                            crate::abc_cierre::recibir(c, &id).await;
                         }
                         let ver_cumplimiento = rsp.remove("abc_cumplimiento").and_then(|v| v.as_str().map(|x| x.to_owned()));
                         crate::abc_cumplimiento::en_latido(&url, &id, ver_cumplimiento);

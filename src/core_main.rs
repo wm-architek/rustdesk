@@ -113,6 +113,19 @@ pub fn core_main() -> Option<CoreMainAction> {
             args = a;
         }
     }
+    // abcDesk: «Salir…» del ícono de la barra abre la ventana pidiendo la clave de administración.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if args.len() == 1 && args[0] == "--abc-salir" {
+        crate::abc_cierre::MODO_SALIR.store(true, std::sync::atomic::Ordering::SeqCst);
+        args.clear();
+    }
+    // abcDesk (macOS): el servicio y el ícono de la barra corren en un proceso propio (`--server`), así abcDesk
+    // sigue disponible en la barra de menús aunque se cierre la ventana.
+    #[cfg(target_os = "macos")]
+    if args.is_empty() && !crate::check_process("--server", false) {
+        hbb_common::allow_err!(crate::run_me(vec!["--server"]));
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+    }
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     if args.is_empty() {
         #[cfg(target_os = "linux")]
@@ -120,9 +133,10 @@ pub fn core_main() -> Option<CoreMainAction> {
         // We can use `crate::check_process("--server", false)` on Windows.
         // Because `--server` process is the System user's process. We can't get the arguments in `check_process()`.
         // We can assume that self service running means the server is also running on Windows.
+        // abcDesk: el ícono de la bandeja se abre siempre (instalado o portable) para que abcDesk siga visible al
+        // cerrar o minimizar la ventana.
         #[cfg(target_os = "windows")]
-        let should_check_start_tray = crate::platform::is_self_service_running()
-            && crate::platform::is_cur_exe_the_installed();
+        let should_check_start_tray = true;
         if should_check_start_tray && !crate::check_process("--tray", true) {
             #[cfg(target_os = "linux")]
             hbb_common::allow_err!(crate::platform::check_autostart_config());

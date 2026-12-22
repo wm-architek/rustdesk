@@ -653,6 +653,29 @@ impl UI {
         }
     }
 
+    /// ¿La ventana se abrió desde «Salir…» del ícono de la barra?
+    fn abc_modo_salir(&self) -> bool {
+        crate::abc_cierre::MODO_SALIR.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Clave de cierre definida en el servidor: «OK», «MAL», «ESPERA» o «SIN_CLAVE».
+    fn abc_verificar_cierre(&self, clave: String) -> String {
+        crate::abc_cierre::verificar(&clave)
+    }
+
+    /// Cierra abcDesk por completo (servicio, ícono de la barra y ventanas).
+    fn abc_salir_completo(&self) {
+        crate::abc_cierre::salir_completo();
+    }
+
+    /// Al abrir la ventana: si abcDesk se había cerrado con la clave, se reanuda el servicio.
+    fn abc_al_iniciar(&self) {
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            crate::abc_cierre::reanudar_si_cerrado();
+        });
+    }
+
     fn abc_estado_clave(&self) -> String {
         crate::abc_soporte::resultado()
     }
@@ -833,6 +856,10 @@ impl sciter::EventHandler for UI {
         fn get_async_job_status();
         fn abc_verificar_clave(String);
         fn abc_estado_clave();
+        fn abc_modo_salir();
+        fn abc_verificar_cierre(String);
+        fn abc_salir_completo();
+        fn abc_al_iniciar();
         fn abc_datos_equipo();
         fn abc_copiar(String);
         fn post_request(String, String, String);

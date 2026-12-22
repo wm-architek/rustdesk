@@ -1,8 +1,18 @@
 diff --git a/src/config.rs b/src/config.rs
-index 3a84920..41f4727 100644
+index 3a84920..cfddf71 100644
 --- a/src/config.rs
 +++ b/src/config.rs
-@@ -113,8 +113,9 @@ const CHARS: &[char] = &[
+@@ -68,7 +68,8 @@ lazy_static::lazy_static! {
+     static ref ONLINE: Mutex<HashMap<String, i64>> = Default::default();
+     pub static ref PROD_RENDEZVOUS_SERVER: RwLock<String> = RwLock::new("".to_owned());
+     pub static ref EXE_RENDEZVOUS_SERVER: RwLock<String> = Default::default();
+-    pub static ref APP_NAME: RwLock<String> = RwLock::new("RustDesk".to_owned());
++    // abcDesk: nombre de la aplicación (rutas de configuración, servicio, instalación, IPC y accesos directos).
++    pub static ref APP_NAME: RwLock<String> = RwLock::new("abcDesk".to_owned());
+     static ref KEY_PAIR: Mutex<Option<KeyPair>> = Default::default();
+     static ref USER_DEFAULT_CONFIG: RwLock<(UserDefaultConfig, Instant)> = RwLock::new((UserDefaultConfig::load(), Instant::now()));
+     pub static ref NEW_STORED_PEER_CONFIG: Mutex<HashSet<String>> = Default::default();
+@@ -113,8 +114,9 @@ const CHARS: &[char] = &[
      'm', 'n', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
  ];
  
@@ -14,3 +24,59 @@ index 3a84920..41f4727 100644
  
  pub const RENDEZVOUS_PORT: i32 = 21116;
  pub const RELAY_PORT: i32 = 21117;
+@@ -955,7 +957,9 @@ impl Config {
+             if let Some(project) =
+                 directories_next::ProjectDirs::from("", &org, &APP_NAME.read().unwrap())
+             {
+-                let mut path = patch(project.config_dir().to_path_buf());
++                let dir = patch(project.config_dir().to_path_buf());
++                migrar_config_heredada(&org, &dir);
++                let mut path = dir;
+                 path.push(p);
+                 return path;
+             }
+@@ -3882,3 +3886,44 @@ mod tests {
+         );
+     }
+ }
++
++
++/// abcDesk: la primera vez que se usa el nombre «abcDesk», copia la configuración guardada con el nombre anterior
++/// («RustDesk»: ID, llaves, opciones y equipos recientes) para conservar el mismo ID en el servidor.
++#[cfg(not(any(target_os = "android", target_os = "ios")))]
++fn migrar_config_heredada(org: &str, nuevo: &Path) {
++    static HECHO: std::sync::Once = std::sync::Once::new();
++    HECHO.call_once(|| {
++        let app = APP_NAME.read().unwrap().clone();
++        if app == "RustDesk" || nuevo.join(format!("{app}.toml")).exists() {
++            return;
++        }
++        let Some(viejo) = directories_next::ProjectDirs::from("", org, "RustDesk").map(|p| patch(p.config_dir().to_path_buf())) else {
++            return;
++        };
++        if !viejo.join("RustDesk.toml").exists() {
++            return;
++        }
++        if std::fs::create_dir_all(nuevo).is_err() {
++            return;
++        }
++        let copiar = |de: &Path, a: &Path| {
++            if let Ok(ent) = std::fs::read_dir(de) {
++                for e in ent.flatten() {
++                    let nombre = e.file_name().to_string_lossy().to_string();
++                    let destino = a.join(nombre.replacen("RustDesk", &app, 1));
++                    if e.path().is_file() && !destino.exists() {
++                        let _ = std::fs::copy(e.path(), &destino);
++                    }
++                }
++            }
++        };
++        copiar(&viejo, nuevo);
++        let peers = viejo.join("peers");
++        if peers.is_dir() {
++            let _ = std::fs::create_dir_all(nuevo.join("peers"));
++            copiar(&peers, &nuevo.join("peers"));
++        }
++        log::info!("abcDesk: configuración migrada desde {:?}", viejo);
++    });
++}
