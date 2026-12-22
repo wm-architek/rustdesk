@@ -350,3 +350,79 @@ pub fn datos_ui_json() -> String {
     d["cargando"] = json!(v.ocupado);
     d.to_string()
 }
+
+// ---------------------------------------------------------------- desactivar la MAC rotativa (tarea del panel)
+
+/// Desactiva la dirección MAC privada/rotativa. Windows y Linux lo hacen solos (el servicio tiene permisos);
+/// macOS no permite cambiarlo sin la persona del equipo (o un perfil MDM): se le muestran los pasos y se abren los
+/// ajustes de Wi-Fi. Después se vuelve a revisar la MAC y se informa al servidor.
+pub fn fijar_mac(url_latido: &str, id: &str) -> Result<String, String> {
+    let antes = info_mac();
+    if antes["rotativa"].as_bool() != Some(true) {
+        return Ok("La dirección MAC ya es fija.".into());
+    }
+    let r = fijar_mac_so(antes["interfaz"].as_str().unwrap_or(""));
+    let (url, id) = (url_latido.to_owned(), id.to_owned());
+    std::thread::spawn(move || {
+        // Se revisa durante 10 minutos (en macOS espera a que la persona cambie el ajuste).
+        for _ in 0..20 {
+            std::thread::sleep(Duration::from_secs(30));
+            if info_mac()["rotativa"].as_bool() == Some(false) {
+                hbb_common::log::info!("abc: la dirección MAC quedó fija");
+                break;
+            }
+        }
+        en_latido(&url, &id, true);
+    });
+    r
+}
+
+#[cfg(windows)]
+fn fijar_mac_so(_interfaz: &str) -> Result<String, String> {
+    let script = "$a = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.NdisPhysicalMedium -eq 9 -or $_.PhysicalMediaType -match '802.11' }; \
+        foreach ($x in $a) { netsh wlan set randomization enabled=no interface=\"$($x.Name)\" | Out-Null; Restart-NetAdapter -Name $x.Name -Confirm:$false -ErrorAction SilentlyContinue }; \
+        ($a | ForEach-Object { $_.Name }) -join ', '";
+    let s = comando("powershell", &["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
+        .ok_or("No se pudo cambiar el ajuste (se requieren permisos de administrador).")?;
+    let n = s.trim();
+    if n.is_empty() {
+        return Err("No se encontraron adaptadores Wi-Fi.".into());
+    }
+    hbb_common::log::info!("abc: direcciones de hardware aleatorias desactivadas en {n} (pedido del panel)");
+    Ok(format!("Direcciones aleatorias desactivadas en {n}; el adaptador se reinició."))
+}
+
+#[cfg(target_os = "linux")]
+fn fijar_mac_so(interfaz: &str) -> Result<String, String> {
+    let s = comando("nmcli", &["-t", "-f", "NAME,DEVICE", "connection", "show", "--active"]).ok_or("NetworkManager no está disponible.")?;
+    let con = s.lines().find_map(|l| l.rsplit_once(':').filter(|(_, d)| *d == interfaz).map(|(n, _)| n.to_owned())).ok_or("No se encontró la conexión activa.")?;
+    for (k, v) in [("802-11-wireless.cloned-mac-address", "permanent"), ("802-3-ethernet.cloned-mac-address", "permanent")] {
+        let _ = comando("nmcli", &["connection", "modify", &con, k, v]);
+    }
+    comando("nmcli", &["connection", "up", &con]).ok_or("No se pudo reactivar la conexión.")?;
+    hbb_common::log::info!("abc: MAC fija en la conexión {con} (pedido del panel)");
+    Ok(format!("MAC física aplicada a la conexión {con}."))
+}
+
+#[cfg(target_os = "macos")]
+fn fijar_mac_so(interfaz: &str) -> Result<String, String> {
+    let _ = Command::new("open").arg("x-apple.systempreferences:com.apple.wifi-settings-extension").status();
+    let texto = format!(
+        "Soporte de abc solicita desactivar la dirección Wi-Fi privada de este Mac ({interfaz}).\\n\\n\
+1. En Ajustes del Sistema → Wi-Fi, pulse «Detalles…» junto a la red conectada.\\n\
+2. En «Dirección Wi-Fi privada» elija «Desactivada».\\n\
+3. Pulse «Aceptar». La red se reconecta en unos segundos."
+    );
+    let script = format!("display dialog \"{texto}\" with title \"abcDesk\" buttons {{\"Entendido\"}} default button 1 with icon caution giving up after 600");
+    // En segundo plano para no bloquear la tarea mientras la persona lee el aviso.
+    std::thread::spawn(move || {
+        let _ = Command::new("osascript").arg("-e").arg(script).status();
+    });
+    hbb_common::log::info!("abc: se pidió a la persona desactivar la dirección Wi-Fi privada (pedido del panel)");
+    Ok("macOS no permite cambiarlo de forma remota: se mostraron los pasos a la persona y se abrieron los ajustes de Wi-Fi. El panel verá el cambio en el próximo informe.".into())
+}
+
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+fn fijar_mac_so(_interfaz: &str) -> Result<String, String> {
+    Err("No disponible en este sistema.".into())
+}
