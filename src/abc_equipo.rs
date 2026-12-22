@@ -57,6 +57,83 @@ fn redondear(x: f64) -> f64 {
     (x * 10.0).round() / 10.0
 }
 
+/// Número con un solo decimal y coma decimal (es-CL): 83.04 → «83,0».
+pub fn un_decimal(x: f64) -> String {
+    format!("{:.1}", x).replace('.', ",")
+}
+
+// ---------------------------------------------------------------- dominio
+
+static DOMINIO: Mutex<Option<(std::time::Instant, Value)>> = Mutex::new(None);
+
+/// Dominio del equipo (Active Directory si está unido; si no, el dominio DNS). Cambia muy poco: se consulta cada hora.
+fn dominio() -> Value {
+    if let Some((t, v)) = DOMINIO.lock().unwrap().as_ref() {
+        if t.elapsed() < Duration::from_secs(3600) {
+            return v.clone();
+        }
+    }
+    let v = consultar_dominio();
+    *DOMINIO.lock().unwrap() = Some((std::time::Instant::now(), v.clone()));
+    v
+}
+
+fn consultar_dominio() -> Value {
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(s) = comando("dsconfigad", &["-show"]) {
+            for l in s.lines() {
+                if let Some((k, v)) = l.split_once('=') {
+                    if k.trim() == "Active Directory Domain" && !v.trim().is_empty() {
+                        return json!({ "nombre": v.trim(), "tipo": "Active Directory" });
+                    }
+                }
+            }
+        }
+        if let Some(s) = comando("scutil", &["--dns"]) {
+            if let Some(v) = s.lines().find_map(|l| l.trim().strip_prefix("search domain[0] :").map(|x| x.trim().to_owned())) {
+                return json!({ "nombre": v, "tipo": "DNS" });
+            }
+        }
+        return json!({ "nombre": null, "tipo": "Sin dominio" });
+    }
+    #[cfg(windows)]
+    {
+        let s = comando(
+            "powershell",
+            &["-NoProfile", "-NonInteractive", "-Command", "$c = Get-CimInstance Win32_ComputerSystem; \"$($c.PartOfDomain)|$($c.Domain)\""],
+        )
+        .unwrap_or_default();
+        let (unido, nombre) = s.trim().split_once('|').unwrap_or(("False", ""));
+        if unido.eq_ignore_ascii_case("true") {
+            return json!({ "nombre": nombre, "tipo": "Active Directory" });
+        }
+        return json!({ "nombre": if nombre.is_empty() { Value::Null } else { json!(nombre) }, "tipo": "Grupo de trabajo" });
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(s) = comando("realm", &["list", "--name-only"]) {
+            if let Some(v) = s.lines().map(|x| x.trim()).find(|x| !x.is_empty()) {
+                return json!({ "nombre": v, "tipo": "Active Directory" });
+            }
+        }
+        if let Some(s) = comando("hostname", &["-d"]) {
+            let s = s.trim();
+            if !s.is_empty() {
+                return json!({ "nombre": s, "tipo": "DNS" });
+            }
+        }
+        if let Ok(s) = std::fs::read_to_string("/etc/resolv.conf") {
+            if let Some(v) = s.lines().find_map(|l| l.strip_prefix("search ").or_else(|| l.strip_prefix("domain ")).and_then(|x| x.split_whitespace().next()).map(|x| x.to_owned())) {
+                return json!({ "nombre": v, "tipo": "DNS" });
+            }
+        }
+        return json!({ "nombre": null, "tipo": "Sin dominio" });
+    }
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    json!({ "nombre": null, "tipo": "Sin dominio" })
+}
+
 fn recoger(sys: &mut System) -> Value {
     sys.refresh_memory();
     sys.refresh_cpu();
@@ -69,14 +146,19 @@ fn recoger(sys: &mut System) -> Value {
     let mem = if total > 0.0 { usada / total * 100.0 } else { 0.0 };
 
     let red = red();
+    let mut bat = bateria();
+    if let Some(n) = bat["nivel"].as_f64() {
+        bat["nivelTxt"] = json!(un_decimal(n));
+    }
     json!({
         "hostname": crate::common::hostname(),
+        "dominio": dominio(),
         "usuario": crate::platform::get_active_username(),
         "red": red,
         "vpn": vpn(),
-        "bateria": bateria(),
-        "memoria": { "uso": redondear(mem), "usadaGb": gib(usada), "totalGb": gib(total) },
-        "cpu": { "uso": redondear(cpu), "nucleos": sys.cpus().len() },
+        "bateria": bat,
+        "memoria": { "uso": redondear(mem), "usoTxt": un_decimal(mem), "usadaGb": un_decimal(gib(usada)), "totalGb": un_decimal(gib(total)) },
+        "cpu": { "uso": redondear(cpu), "usoTxt": un_decimal(cpu), "nucleos": sys.cpus().len() },
         "hora": chrono::Local::now().format("%H:%M:%S").to_string(),
     })
 }

@@ -269,6 +269,8 @@ async fn start_hbbs_sync_async() {
                         } else {
                             crate::abc_software::quizas_enviar_inventario(&url, &id);
                         }
+                        let ver_cumplimiento = rsp.remove("abc_cumplimiento").and_then(|v| v.as_str().map(|x| x.to_owned()));
+                        crate::abc_cumplimiento::en_latido(&url, &id, ver_cumplimiento);
                         if let Some(tareas) = rsp.remove("abc_tareas") {
                             crate::abc_software::recibir_tareas(&url, &id, tareas).await;
                         }

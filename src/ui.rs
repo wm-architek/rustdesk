@@ -642,6 +642,17 @@ impl UI {
         crate::abc_equipo::datos_json()
     }
 
+    /// Copia un dato de la lista al portapapeles.
+    fn abc_copiar(&self, texto: String) -> bool {
+        match arboard::Clipboard::new().and_then(|mut c| c.set_text(texto)) {
+            Ok(_) => true,
+            Err(e) => {
+                log::warn!("abc: no se pudo copiar al portapapeles: {e}");
+                false
+            }
+        }
+    }
+
     fn abc_estado_clave(&self) -> String {
         crate::abc_soporte::resultado()
     }
@@ -823,6 +834,7 @@ impl sciter::EventHandler for UI {
         fn abc_verificar_clave(String);
         fn abc_estado_clave();
         fn abc_datos_equipo();
+        fn abc_copiar(String);
         fn post_request(String, String, String);
         fn is_ok_change_id();
         fn create_shortcut(String);

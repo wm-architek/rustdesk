@@ -442,8 +442,23 @@ textarea.grey-text {
 
 /* ---------------------------------------------------------------- abcDesk */
 
+/* abcDesk: la ventana principal siempre en fondo blanco (también con el tema oscuro del sistema). */
+html.darktheme {
+    var(bg): white;
+    var(gray-bg): #f3f4f6;
+    var(border): #e5e7eb;
+    var(text): #1f2937;
+    var(light-text): #6b7280;
+    var(lighter-text): #9ca3af;
+    var(placeholder): #aaa;
+    var(menu-hover): #D7E4F2;
+}
+html, body {
+    background-color: white;
+}
 .app.abc-app {
     flow: vertical;
+    background: white;
 }
 
 .abc-top {
@@ -488,7 +503,139 @@ button.abc-boton:hover {
 }
 
 .abc-avisos {
-    padding: 0 1.6em;
+    flow: horizontal;
+    border-spacing: 1em;
+    padding: 0.8em 1.6em 0 1.6em;
+}
+.abc-avisos > .abc-permisos {
+    width: *;
+}
+.abc-avisos > .abc-permisos > div.trust-me:first-child,
+.abc-avisos > .abc-permisos > div.install-me:first-child {
+    margin-top: 0;
+}
+.abc-avisos > .abc-cumplimiento {
+    width: *;
+}
+.abc-caja-titulo {
+    font-size: 1.1em;
+    font-weight: bold;
+    margin-bottom: 0.5em;
+}
+.abc-permisos-ok, .abc-cumplimiento {
+    padding: 14px 16px;
+    border: #e5e7eb 1px solid;
+    border-radius: 8px;
+    background: white;
+    color: #1f2937;
+}
+.abc-permisos-ok {
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #065f46;
+}
+.abc-permisos-ok .link, .abc-cumplimiento .link {
+    color: #c81d1a;
+    margin-top: 0.5em;
+}
+.abc-insignia {
+    display: inline-block;
+    font-size: 0.75em;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 0.4em;
+    vertical-align: middle;
+}
+.abc-insignia.ok { background: #d1fae5; color: #065f46; }
+.abc-insignia.mal { background: #fee2e2; color: #991b1b; }
+ul.abc-cumpl-lista {
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+    max-height: 9em;
+    overflow-y: auto;
+}
+ul.abc-cumpl-lista > li {
+    flow: horizontal;
+    padding: 0.25em 0;
+    vertical-align: middle;
+}
+ul.abc-cumpl-lista .abc-punto {
+    size: 8px;
+    border-radius: 4px;
+    margin: * 0.6em * 0;
+    background: #9ca3af;
+}
+ul.abc-cumpl-lista > li.ok .abc-punto { background: #10b981; }
+ul.abc-cumpl-lista > li.mal .abc-punto { background: #e52420; }
+ul.abc-cumpl-lista > li.aviso .abc-punto { background: #f59e0b; }
+.abc-cumpl-nombre {
+    width: *;
+    font-weight: bold;
+}
+.abc-cumpl-det {
+    color: #6b7280;
+    font-size: 0.9em;
+    margin-left: 0.6em;
+}
+ul.abc-cumpl-lista > li.mal .abc-cumpl-det { color: #c81d1a; }
+.abc-cumpl-vacio, .abc-cumpl-pie {
+    font-size: 0.9em;
+    color: #6b7280;
+}
+.abc-cumpl-pie {
+    margin-top: 0.5em;
+}
+/* Ayuda de permisos */
+.abc-ayuda {
+    text-align: left;
+}
+.abc-tabs {
+    flow: horizontal;
+    border-bottom: #e5e7eb 1px solid;
+    margin-bottom: 0.8em;
+}
+.abc-tabs > span.abc-tab {
+    padding: 0.4em 1em;
+    cursor: pointer;
+    color: #6b7280;
+    border-bottom: transparent 2px solid;
+}
+.abc-tabs > span.abc-tab:hover { color: #1f2937; }
+.abc-tabs > span.abc-tab.activa {
+    color: #c81d1a;
+    font-weight: bold;
+    border-bottom: #e52420 2px solid;
+}
+.abc-ayuda-intro {
+    color: #4b5563;
+    margin-bottom: 0.6em;
+}
+ol.abc-pasos {
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+    max-height: 290px;
+    overflow-y: auto;
+}
+ol.abc-pasos > li {
+    flow: horizontal;
+    padding: 0.35em 0;
+}
+ol.abc-pasos .abc-num {
+    size: 20px;
+    line-height: 20px;
+    border-radius: 10px;
+    background: #e52420;
+    color: white;
+    text-align: center;
+    font-size: 0.85em;
+    font-weight: bold;
+    margin-right: 0.7em;
+}
+ol.abc-pasos .abc-paso {
+    width: *;
+    line-height: 1.4em;
 }
 
 .abc-relleno {
@@ -515,6 +662,23 @@ ul.abc-lista > li {
     padding: 0.35em 0;
     border-bottom: color(border) 1px solid;
     vertical-align: middle;
+}
+ul.abc-lista > li > span.abc-copiar {
+    size: 22px;
+    margin-right: 0.5em;
+    border-radius: 4px;
+    color: #9ca3af;
+    cursor: pointer;
+    vertical-align: middle;
+    text-align: center;
+    padding-top: 4px;
+}
+ul.abc-lista > li > span.abc-copiar:hover {
+    background: #f3f4f6;
+    color: #1f2937;
+}
+ul.abc-lista > li > span.abc-copiar.copiado {
+    color: #10b981;
 }
 ul.abc-lista > li > svg.abc-icono {
     size: 16px;

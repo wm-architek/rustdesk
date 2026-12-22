@@ -154,17 +154,22 @@ function get_msgbox_width(width=500) {
 // ---------------------------------------------------------------- abcDesk: datos del dispositivo
 // Rust refresca cada minuto (cada 5 minutos si CPU o memoria > 90 %); aquí sólo se lee la última muestra.
 var abc_datos = {};
+var abc_cumplimiento_txt = "";
+var svg_abc_copiar = <svg .abc-copiar-ico xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9h11v11H9zM5 15H4V4h11v1" /></svg>;
 function abc_leer_datos() {
     var d = {};
     try { d = JSON.parse(handler.abc_datos_equipo() || "{}"); } catch(e) { d = {}; }
     var cambio = (d.hora || "") != (abc_datos.hora || "");
     abc_datos = d;
+    var cu = handler.get_option("abc-cumplimiento") || "";
+    if (cu != abc_cumplimiento_txt) { abc_cumplimiento_txt = cu; cambio = true; }
     if (cambio && app) app.update();
     self.timer(d.hora ? 10s : 1s, abc_leer_datos);
 }
 function abc_icono(tipo) {
     var p = {
         equipo: "M3 4h18v12H3zM8 20h8M12 16v4",
+        dominio: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6M9 11h.01M15 11h.01",
         usuario: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6",
         ip: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
         mac: "M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4",
@@ -180,7 +185,21 @@ function abc_icono(tipo) {
 }
 class DatosEquipo: Reactor.Component {
     function item(tipo, etiqueta, valor, clase = "") {
-        return <li class={clase}>{abc_icono(tipo)}<span .abc-etq>{etiqueta}</span><span .abc-val>{valor || "—"}</span></li>;
+        var v = valor || "—";
+        return <li class={clase}>
+            <span .abc-copiar title={"Copiar " + etiqueta.toLowerCase()} valor={etiqueta + ": " + v}>{svg_abc_copiar}</span>
+            {abc_icono(tipo)}<span .abc-etq>{etiqueta}</span><span .abc-val>{v}</span>
+        </li>;
+    }
+    event click $(span.abc-copiar) (_, el) {
+        var t = el.attributes["valor"] || "";
+        var i = t.indexOf(": ");
+        if (handler.abc_copiar(i >= 0 ? t.substr(i + 2) : t)) {
+            el.attributes.addClass("copiado");
+            el.attributes["title"] = "Copiado";
+            self.timer(1200ms, function() { el.attributes.removeClass("copiado"); });
+        }
+        return true;
     }
     function render() {
         var d = abc_datos;
@@ -191,12 +210,15 @@ class DatosEquipo: Reactor.Component {
         var m = d.memoria || {};
         var c = d.cpu || {};
         var vpn = v.activa ? "Activa" + ((v.nombres || []).length ? " · " + v.nombres.join(", ") : "") + ((v.interfaces || []).length ? " · " + v.interfaces.join(", ") : "") : "Sin VPN";
-        var bat = b.presente ? (b.nivel !== undefined && b.nivel !== null ? b.nivel + " %" : "") + (b.estado ? " · " + b.estado : "") : (b.corriente ? "Sin batería (conectado a corriente)" : "Sin batería");
+        var bat = b.presente ? (b.nivelTxt ? b.nivelTxt + " %" : "") + (b.estado ? " · " + b.estado : "") : (b.corriente ? "Sin batería (conectado a corriente)" : "Sin batería");
+        var dom = d.dominio || {};
+        var dominio = dom.nombre ? dom.nombre + (dom.tipo ? " (" + dom.tipo + ")" : "") : (dom.tipo || "");
         var alto = function(x) { return x > 90 ? "abc-alto" : ""; };
         return <div .abc-datos>
             <div .abc-datos-titulo>Datos del dispositivo</div>
             <ul .abc-lista>
                 {this.item("equipo", "Hostname", d.hostname)}
+                {this.item("dominio", "Dominio", dominio)}
                 {this.item("usuario", "Usuario", d.usuario)}
                 {this.item("ip", "Dirección IP", r.ip)}
                 {this.item("mac", "Dirección MAC", r.mac)}
@@ -205,11 +227,112 @@ class DatosEquipo: Reactor.Component {
                 {this.item("estado", "Estado de conexión", r.estado, r.conectado ? "abc-ok" : "abc-mal")}
                 {this.item("vpn", "VPN", vpn, v.activa ? "abc-ok" : "")}
                 {this.item("bateria", "Batería", bat)}
-                {this.item("memoria", "Memoria", m.uso + " % (" + m.usadaGb + " de " + m.totalGb + " GB)", alto(m.uso))}
-                {this.item("cpu", "CPU", c.uso + " % (" + c.nucleos + " núcleos)", alto(c.uso))}
+                {this.item("memoria", "Memoria", m.usoTxt + " % (" + m.usadaGb + " de " + m.totalGb + " GB)", alto(m.uso))}
+                {this.item("cpu", "CPU", c.usoTxt + " % (" + c.nucleos + " núcleos)", alto(c.uso))}
             </ul>
             <div .abc-datos-pie>Actualizado {d.hora} · próxima en {d.siguienteSeg >= 300 ? "5 min (uso alto)" : "1 min"}</div>
         </div>;
+    }
+}
+
+// ---------------------------------------------------------------- abcDesk: ayuda de permisos
+var abc_ayuda_pasos = {
+    macos: {
+        titulo: "macOS",
+        intro: "abcDesk necesita tres permisos para que Soporte vea la pantalla y controle el teclado y el ratón.",
+        pasos: [
+            "Instale abcDesk: abra el archivo .dmg y arrastre abcDesk a la carpeta Aplicaciones. Cierre cualquier abcDesk abierto antes de reemplazarlo.",
+            "Si macOS bloquea la apertura, vaya a Ajustes del Sistema → Privacidad y seguridad y pulse «Abrir igualmente» junto al aviso de abcDesk.",
+            "Grabación de pantalla: en la ventana de abcDesk pulse «Configurar» en el cuadro de permisos, o vaya a Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla y audio del sistema. Active abcDesk.",
+            "Accesibilidad: en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad, active abcDesk. Permite que Soporte use el teclado y el ratón.",
+            "Monitorización de entrada: si el teclado o el ratón remotos no responden, active abcDesk en Privacidad y seguridad → Monitorización de entrada.",
+            "Si abcDesk ya aparece activado pero el aviso sigue, selecciónelo y quítelo con el botón «−», luego pulse «+» y elija abcDesk en Aplicaciones.",
+            "Cierre abcDesk (también desde el ícono de la barra de menús) y vuelva a abrirlo. Si el aviso persiste, reinicie el equipo.",
+        ],
+    },
+    windows: {
+        titulo: "Windows",
+        intro: "En Windows no hay permisos por aplicación como en macOS, pero abcDesk debe estar instalado para atender todas las pantallas.",
+        pasos: [
+            "Ejecute el instalador de abcDesk descargado desde el servidor. No cambie el nombre del archivo: trae la configuración del servidor.",
+            "Acepte el aviso de Control de cuentas de usuario (UAC) para que se instale como servicio.",
+            "Si aparece el Firewall de Windows, pulse «Permitir acceso» para redes privadas y de dominio.",
+            "Si abcDesk muestra «Instalar el servicio», púlselo: sin el servicio Soporte no puede ver la pantalla de inicio de sesión ni las ventanas de administrador (UAC).",
+            "Si su antivirus o EDR bloquea abcDesk, pida a TI que lo autorice.",
+            "Cierre y vuelva a abrir abcDesk. El estado debe indicar «Listo».",
+        ],
+    },
+    linux: {
+        titulo: "Linux",
+        intro: "abcDesk funciona mejor con sesiones X11. En Wayland cada conexión requiere aceptar el uso compartido de pantalla.",
+        pasos: [
+            "Instale el paquete .deb o .rpm de abcDesk con el gestor de paquetes (requiere contraseña de administrador).",
+            "En la pantalla de inicio de sesión, pulse el engranaje y elija «Ubuntu en Xorg» (o la sesión X11 de su escritorio).",
+            "Si usa Wayland: cuando Soporte se conecte, acepte el diálogo «Compartir pantalla» y elija la pantalla completa.",
+            "Para atender la pantalla de inicio de sesión, desactive Wayland en /etc/gdm3/custom.conf (WaylandEnable=false) y reinicie. Pida ayuda a TI si no tiene permisos.",
+            "Verifique que el servicio esté activo: systemctl status abcdesk (o rustdesk).",
+            "Cierre y vuelva a abrir abcDesk. El estado debe indicar «Listo».",
+        ],
+    },
+};
+class AyudaPermisos: Reactor.Component {
+    this var so = is_osx ? "macos" : (is_win ? "windows" : "linux");
+    function render() {
+        var a = abc_ayuda_pasos[this.so];
+        var me = this;
+        var tab = function(k) { return <span class={"abc-tab" + (me.so == k ? " activa" : "")} so={k}>{abc_ayuda_pasos[k].titulo}</span>; };
+        var n = 0;
+        return <div .abc-ayuda>
+            <div .abc-tabs>{tab("macos")}{tab("windows")}{tab("linux")}</div>
+            <div .abc-ayuda-intro>{a.intro}</div>
+            <ol .abc-pasos>{a.pasos.map(function(p) { n += 1; return <li><span .abc-num>{n}</span><span .abc-paso>{p}</span></li>; })}</ol>
+        </div>;
+    }
+    event click $(span.abc-tab) (_, el) {
+        this.update({ so: el.attributes["so"] });
+        return true;
+    }
+}
+function abc_ayuda() {
+    msgbox("custom-nocancel-abc-ayuda", "Ayuda: permisos de abcDesk", <AyudaPermisos />, "", function() {}, 470, get_msgbox_width(620));
+}
+class PermisosOk: Reactor.Component {
+    function render() {
+        return <div .abc-permisos-ok>
+            <div .abc-caja-titulo>Permisos</div>
+            <div>Los permisos para la conexión de Soporte están otorgados.</div>
+            <div #abc-ayuda-ok .link>Ayuda</div>
+        </div>;
+    }
+    event click $(#abc-ayuda-ok) { abc_ayuda(); }
+}
+
+// ---------------------------------------------------------------- abcDesk: cumplimiento
+class Cumplimiento: Reactor.Component {
+    function render() {
+        var c = null;
+        try { c = abc_cumplimiento_txt ? JSON.parse(abc_cumplimiento_txt) : null; } catch(e) { c = null; }
+        var cuerpo;
+        if (!c || !c.resultados) {
+            cuerpo = <div .abc-cumpl-vacio>Aún no hay políticas. Se obtienen del servidor central cuando el equipo está en línea.</div>;
+        } else if (c.resultados.length == 0) {
+            cuerpo = <div .abc-cumpl-vacio>El servidor no define aplicaciones de cumplimiento para este equipo.</div>;
+        } else {
+            cuerpo = <ul .abc-cumpl-lista>{c.resultados.map(function(r) {
+                var cls = r.estado == "cumple" ? "ok" : (r.obligatoria ? "mal" : "aviso");
+                return <li class={cls}><span .abc-punto /><span .abc-cumpl-nombre>{r.nombre}{r.obligatoria ? "" : " (opcional)"}</span><span .abc-cumpl-det>{r.detalle}</span></li>;
+            })}</ul>;
+        }
+        var estado = !c || !c.resultados ? "" : (c.cumple ? <span .abc-insignia .ok>Cumple</span> : <span .abc-insignia .mal>No cumple</span>);
+        return <div .abc-cumplimiento>
+            <div .abc-caja-titulo>Cumplimiento {estado}</div>
+            {cuerpo}
+            <div .abc-cumpl-pie>{c && c.validado ? "Validado " + c.validado : ""} <span #abc-validar .link>Validar ahora</span></div>
+        </div>;
+    }
+    event click $(#abc-validar) (_, el) {
+        handler.set_option("abc-cumplimiento-validar", "" + Date.now());
+        el.text = "Validando…";
     }
 }
 
@@ -875,6 +998,7 @@ class App: Reactor.Component
                     </div>
                 </div>
                 <div .abc-avisos>
+                  <div .abc-permisos>
                     {(!is_win || handler.is_installed() || disable_installation) ? "" : <InstallMe />}
                     {software_update_url && !disable_installation && !show_install_daemon ? <UpdateMe /> : ""}
                     {!show_install_daemon && is_win && handler.is_installed() && !software_update_url && handler.is_installed_lower_version() && !disable_installation ? <UpgradeMe /> : ""}
@@ -884,6 +1008,9 @@ class App: Reactor.Component
                     {system_error ? <SystemError /> : ""}
                     {!system_error && handler.is_login_wayland() && !handler.current_is_wayland() ? <FixWayland /> : ""}
                     {!system_error && handler.current_is_wayland() ? <ModifyDefaultLogin /> : ""}
+                    {is_can_screen_recording && handler.is_process_trusted(false) && !system_error ? <PermisosOk /> : ""}
+                  </div>
+                  <Cumplimiento />
                 </div>
                 {control_remoto ? <div .right-pane>
                     <div .right-content>
@@ -1032,7 +1159,7 @@ class TrustMe: Reactor.Component {
             <div>{translate('Permissions')}</div>
             <div>{translate('config_acc')}</div>
             <div #trust-me .link>{translate('Configure')}</div>
-            <div #help-me .link>{translate('Help')}</div>
+            <div #help-me .link>Ayuda</div>
         </div>;
     }
 
@@ -1042,7 +1169,7 @@ class TrustMe: Reactor.Component {
     }
     
     event click $(#help-me) {
-        handler.open_url(translate("doc_mac_permission"));
+        abc_ayuda();
     }
 }
 
@@ -1052,7 +1179,7 @@ class CanScreenRecording: Reactor.Component {
             <div>{translate('Permissions')}</div>
             <div>{translate('config_screen')}</div>
             <div #screen-recording .link>{translate('Configure')}</div>
-            <div #help-me .link>{translate('Help')}</div>
+            <div #help-me .link>Ayuda</div>
         </div>;
     }
 
@@ -1062,7 +1189,7 @@ class CanScreenRecording: Reactor.Component {
     }
     
     event click $(#help-me) {
-        handler.open_url(translate("doc_mac_permission"));
+        abc_ayuda();
     }
 }
 
@@ -1089,12 +1216,12 @@ class FixWayland: Reactor.Component {
         return <div .trust-me>
             <div>{translate('Warning')}</div>
             <div>{translate('Login screen using Wayland is not supported')}</div>
-            <div #help-me .link>{translate('Help')}</div>
+            <div #help-me .link>Ayuda</div>
         </div>;
     }
 
     event click $(#help-me) {
-        handler.open_url(translate("doc_fix_wayland"));
+        abc_ayuda();
     }
 }
 
@@ -1103,12 +1230,12 @@ class ModifyDefaultLogin: Reactor.Component {
         return <div .trust-me>
             <div>{translate('Warning')}</div>
             <div>{translate('wayland_experiment_tip')}</div>
-            <div #help-me .link>{translate('Help')}</div>
+            <div #help-me .link>Ayuda</div>
         </div>;
     }
 
     event click $(#help-me) {
-        handler.open_url(translate("doc_fix_wayland"));
+        abc_ayuda();
     }
 }
 
