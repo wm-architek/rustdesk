@@ -120,8 +120,18 @@ fn validar(version: &str, politicas: &Value) -> Value {
         };
         // Con sólo proceso (sin patrón de aplicación) basta con que esté corriendo.
         let instalada = app.is_some() || (patron.is_empty() && corriendo);
+        let requerida = p["version"].as_str().unwrap_or("").trim().to_owned();
+        let exacta = p["comparacion"].as_str() == Some("exacta");
+        let version_mala = match app {
+            Some(a) if !requerida.is_empty() => !cumple_version(&a.version, &requerida, exacta),
+            _ => false,
+        };
         let (estado, detalle) = if !instalada {
             ("no_instalada", "No está instalada".to_owned())
+        } else if version_mala {
+            let a = app.map(|a| a.version.clone()).unwrap_or_default();
+            let req = if exacta { format!("versión {requerida}") } else { format!("versión {requerida} o posterior") };
+            ("version", format!("Versión {}; se requiere {req}", if a.is_empty() { "sin dato".to_owned() } else { a }))
         } else if ejecucion && !corriendo {
             ("detenida", "Instalada, pero no está en ejecución".to_owned())
         } else {
@@ -154,4 +164,35 @@ fn informar(url: &str, id: &str, r: &Value) {
     });
     // Si falla, se informa en la próxima validación (sin registrar el fallo).
     let _ = crate::post_request_sync(format!("{}/api/abc/cumplimiento/resultado", base(url)), cuerpo.to_string(), "");
+}
+
+/// Compara versiones por partes numéricas (1.10 > 1.9); sin números compara el texto (igual que el servidor).
+fn comparar_versiones(a: &str, b: &str) -> std::cmp::Ordering {
+    let num = |s: &str| -> Vec<u64> {
+        s.split(|c: char| !c.is_ascii_digit()).filter(|x| !x.is_empty()).map(|x| x.parse().unwrap_or(u64::MAX)).collect()
+    };
+    let (x, y) = (num(a), num(b));
+    if x.is_empty() || y.is_empty() {
+        return a.to_lowercase().cmp(&b.to_lowercase());
+    }
+    for i in 0..x.len().max(y.len()) {
+        let (p, q) = (x.get(i).copied().unwrap_or(0), y.get(i).copied().unwrap_or(0));
+        if p != q {
+            return p.cmp(&q);
+        }
+    }
+    std::cmp::Ordering::Equal
+}
+
+/// ¿La versión instalada cumple la requerida? `exacta`: sólo esa versión; si no, esa o una posterior.
+fn cumple_version(instalada: &str, requerida: &str, exacta: bool) -> bool {
+    let (ins, req) = (instalada.trim(), requerida.trim());
+    if req.is_empty() {
+        return true;
+    }
+    if ins.is_empty() {
+        return false;
+    }
+    let c = comparar_versiones(ins, req);
+    if exacta { c == std::cmp::Ordering::Equal } else { c != std::cmp::Ordering::Less }
 }
