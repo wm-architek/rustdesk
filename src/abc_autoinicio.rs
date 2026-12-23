@@ -8,6 +8,9 @@
 use hbb_common::log;
 use std::path::PathBuf;
 
+/// Identificador del paquete de abcDesk en macOS (Info.plist).
+pub const ID_PAQUETE: &str = "com.architek.desk";
+
 fn etiqueta() -> String {
     format!("{}_server", crate::get_full_name())
 }
@@ -32,7 +35,7 @@ fn plist(exe: &str, dir: &str) -> String {
 <plist version="1.0">
 <dict>
   <key>Label</key><string>{}</string>
-  <key>AssociatedBundleIdentifiers</key><string>com.carriez.rustdesk</string>
+  <key>AssociatedBundleIdentifiers</key><string>{}</string>
   <key>LimitLoadToSessionType</key><array><string>Aqua</string></array>
   <key>ProgramArguments</key><array><string>{}</string><string>--server</string></array>
   <key>WorkingDirectory</key><string>{}</string>
@@ -44,6 +47,7 @@ fn plist(exe: &str, dir: &str) -> String {
 </plist>
 "#,
         esc(&etiqueta()),
+        esc(&crate::platform::get_bundle_id().unwrap_or_else(|| ID_PAQUETE.to_owned())),
         esc(exe),
         esc(dir)
     )

@@ -390,10 +390,10 @@ fn update_daemon_agent(agent_plist_file: String, update_source: UpdateSource) ->
 
 fn correct_app_name(s: &str) -> String {
     let mut s = s.to_owned();
-    // abcDesk: el identificador del paquete se protege antes de cambiar «rustdesk», porque sigue siendo
-    // com.carriez.rustdesk y no debe quedar como com.carriez.abcdesk.
+    // abcDesk: el identificador del paquete (com.architek.desk) reemplaza al de la plantilla y se protege antes de
+    // cambiar «rustdesk».
     const MARCA: &str = "\u{0}ID_PAQUETE\u{0}";
-    let bundleid = get_bundle_id().unwrap_or_else(|| "com.carriez.rustdesk".to_owned());
+    let bundleid = get_bundle_id().unwrap_or_else(|| "com.architek.desk".to_owned());
     s = s.replace("com.carriez.rustdesk", MARCA);
     s = s.replace("rustdesk", &crate::get_app_name().to_lowercase());
     s = s.replace("RustDesk", &crate::get_app_name());
