@@ -79,6 +79,8 @@ mod abc_perifericos;
 mod abc_autoinicio;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod abc_archivos;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+mod abc_borde;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod whiteboard;

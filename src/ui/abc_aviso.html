@@ -1,0 +1,58 @@
+<html window-frame="solid" window-resizable="false">
+<head>
+<title>abcDesk</title>
+<style>
+html { background: transparent; }
+body { margin: 0; padding: 0; font-family: system-ui, "Segoe UI", "Helvetica Neue", Arial; color: #15181d; background: #ffffff; overflow: hidden; }
+#caja { size: *; flow: vertical; padding: 26px 30px 22px; border: 2px solid #10b981; border-radius: 14px; background: #ffffff; }
+#cabeza { flow: horizontal; vertical-align: middle; }
+#check { width: 44px; height: 44px; border-radius: 22px; background: #10b981; color: #ffffff; font-size: 26px; font-weight: bold; text-align: center; line-height: 44px; margin-right: 16px; }
+#titulo { font-size: 17px; font-weight: bold; width: *; }
+#texto { font-size: 13px; color: #4b5563; margin-top: 14px; line-height: 1.45; }
+#pie { flow: horizontal; vertical-align: middle; margin-top: 18px; }
+#cuenta { font-size: 12px; color: #6b7280; width: *; }
+#barra { height: 4px; background: #e2e5e9; border-radius: 2px; margin-top: 14px; }
+#barra > div { height: 4px; width: 100%; background: #10b981; border-radius: 2px; }
+button#ok { behavior: button; min-width: 96px; padding: 8px 18px; font-size: 14px; font-weight: bold; color: #ffffff; background: #10b981; border: none; border-radius: 8px; cursor: pointer; }
+button#ok:hover { background: #059669; }
+</style>
+<script type="text/tiscript">
+var restantes = 5;
+function pintar() {
+  $(#segundos).text = restantes;
+  $(#ok).text = "OK (" + restantes + ")";
+  $(#barra > div).style#width = (restantes * 20) + "%";
+}
+function self.ready() {
+  view.windowTopmost = true;
+  var (sx, sy, sw, sh) = view.screenBox(#workarea, #rectw);
+  var w = 470, h = 236;
+  view.move(sx + (sw - w) / 2, sy + (sh - h) / 2, w, h);
+  pintar();
+  // Cuenta regresiva de 5 a 0 segundos; al llegar a 0 el aviso se cierra solo.
+  self.timer(1000ms, function() {
+    restantes -= 1;
+    pintar();
+    if (restantes <= 0) { self.timer(200ms, function() { view.close(); return false; }); return false; }
+    return true;
+  });
+}
+event click $(#ok) { view.close(); }
+event keydown (evt) { if (evt.keyCode == Event.VK_ESCAPE || evt.keyCode == Event.VK_RETURN) view.close(); }
+</script>
+</head>
+<body>
+<div #caja>
+  <div #cabeza>
+    <div #check>✓</div>
+    <div #titulo>Conexión remota de soporte establecida</div>
+  </div>
+  <div #texto>Un técnico de soporte se conectó a este equipo. Mientras dure la conexión verás un borde verde alrededor de la pantalla.</div>
+  <div #barra><div></div></div>
+  <div #pie>
+    <div #cuenta>Este aviso se cierra en <b #segundos>5</b> s</div>
+    <button #ok>OK (5)</button>
+  </div>
+</div>
+</body>
+</html>

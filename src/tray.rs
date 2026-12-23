@@ -123,6 +123,8 @@ fn make_tray() -> hbb_common::ResultType<()> {
     });
     #[cfg(windows)]
     let mut last_click = std::time::Instant::now();
+    // abcDesk: conexiones remotas anteriores (para el borde verde y el aviso al conectarse).
+    let mut sesiones_antes = 0usize;
     #[cfg(target_os = "macos")]
     {
         use tao::platform::macos::EventLoopExtMacOS;
@@ -212,6 +214,8 @@ fn make_tray() -> hbb_common::ResultType<()> {
         if let Ok(data) = ipc_receiver.try_recv() {
             match data {
                 Data::ControlledSessionCount(count) => {
+                    crate::abc_borde::sesiones(sesiones_antes, count);
+                    sesiones_antes = count;
                     if let Some(t) = _tray_icon.lock().unwrap().as_mut() {
                         t.set_tooltip(Some(tooltip(count))).ok();
                         // Verde (a color, no plantilla) con conexión remota; normal sin conexión.

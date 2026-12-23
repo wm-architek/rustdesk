@@ -37,8 +37,20 @@ lazy_static::lazy_static! {
 struct UIHostHandler;
 
 pub fn start(args: &mut [String]) {
+    // abcDesk: aviso de conexión de soporte (ventana suelta, sin ícono en el Dock).
+    let aviso = args.first().map(|a| a == "--abc-aviso-soporte").unwrap_or(false);
     #[cfg(target_os = "macos")]
-    crate::platform::delegate::show_dock();
+    if !aviso {
+        crate::platform::delegate::show_dock();
+    } else {
+        // Sin ícono en el Dock, pero al frente de las demás aplicaciones.
+        crate::platform::macos::hide_dock();
+        unsafe {
+            use cocoa::appkit::NSApp;
+            use objc::{msg_send, sel, sel_impl};
+            let _: () = msg_send![NSApp(), activateIgnoringOtherApps: cocoa::base::YES];
+        }
+    }
     #[cfg(all(target_os = "linux", feature = "inline"))]
     {
         let app_dir = std::env::var("APPDIR").unwrap_or("".to_string());
@@ -86,7 +98,9 @@ pub fn start(args: &mut [String]) {
     allow_err!(sciter::set_options(sciter::RuntimeOptions::UxTheming(true)));
     frame.set_title(&crate::get_display_name());
     #[cfg(target_os = "macos")]
-    crate::platform::delegate::make_menubar(frame.get_host(), args.is_empty());
+    if !aviso {
+        crate::platform::delegate::make_menubar(frame.get_host(), args.is_empty());
+    }
     #[cfg(windows)]
     crate::platform::try_set_window_foreground(frame.get_hwnd() as _);
     let page;
@@ -109,6 +123,13 @@ pub fn start(args: &mut [String]) {
         // Start pulse audio local server.
         #[cfg(target_os = "linux")]
         std::thread::spawn(crate::ipc::start_pa);
+    } else if aviso {
+        page = "abc_aviso.html";
+        // La ventana se cierra sola a los 5 s (o con OK); el proceso termina poco después aunque el bucle siga.
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(6500));
+            std::process::exit(0);
+        });
     } else if args[0] == "--install" {
         frame.event_handler(UI {});
         frame.sciter_handler(UIHostHandler {});
@@ -170,6 +191,8 @@ pub fn start(args: &mut [String]) {
             inline::get_cm()
         } else if page == "install.html" {
             inline::get_install()
+        } else if page == "abc_aviso.html" {
+            inline::get_abc_aviso()
         } else {
             inline::get_remote()
         };

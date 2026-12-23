@@ -419,6 +419,10 @@ pub fn core_main() -> Option<CoreMainAction> {
             log::info!("start --uninstall-service");
             crate::platform::uninstall_service(false, true);
             return None;
+        } else if args[0] == "--abc-borde-prueba" {
+            // abcDesk: prueba del borde verde y del aviso de soporte sin una conexión real.
+            crate::abc_borde::prueba(args.get(1).and_then(|x| x.parse().ok()).unwrap_or(10).min(120));
+            return None;
         } else if args[0] == "--service" {
             log::info!("start --service");
             // abcDesk: un cierre con la clave dura hasta el próximo inicio del equipo.

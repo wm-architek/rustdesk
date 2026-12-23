@@ -1307,7 +1307,11 @@ pub fn get_custom_rendezvous_server(custom: String) -> String {
     if !config::PROD_RENDEZVOUS_SERVER.read().unwrap().is_empty() {
         return config::PROD_RENDEZVOUS_SERVER.read().unwrap().clone();
     }
-    "".to_owned()
+    // abcDesk: sin servidor manual se usa el DNS compilado (también para la API en :21114).
+    config::RENDEZVOUS_SERVERS
+        .first()
+        .map(|s| s.to_string())
+        .unwrap_or_default()
 }
 
 #[inline]

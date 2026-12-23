@@ -34,6 +34,8 @@ cm = open('src/ui/cm.html', encoding='utf-8').read() \
     .replace('include "cm.tis";', open('src/ui/cm.tis', encoding='utf-8').read())
 
 
+# abcDesk: aviso de conexión remota de soporte (página autónoma).
+aviso = open('src/ui/abc_aviso.html', encoding='utf-8').read()
 def compress(s):
     s = s.replace("\r\n", "\n")
     x = bytes(s, encoding='utf-8')
@@ -50,6 +52,7 @@ with open('src/ui/inline.rs', 'wt', encoding='utf-8') as fh:
     fh.write('const _CHATBOX: ' + compress(strip(chatbox)) + ';\n')
     fh.write('const _INSTALL: ' + compress(strip(install)) + ';\n')
     fh.write('const _CONNECTION_MANAGER: ' + compress(strip(cm)) + ';\n')
+    fh.write('const _ABC_AVISO: ' + compress(strip(aviso)) + ';\n')
     fh.write('''
 fn get(data: &[u8]) -> String {
     String::from_utf8_lossy(data).to_string()
@@ -79,5 +82,9 @@ pub fn get_chatbox() -> String {
 #[inline]
 pub fn get_cm() -> String {
     replace(&_CONNECTION_MANAGER[..])
+}
+#[inline]
+pub fn get_abc_aviso() -> String {
+    get(&_ABC_AVISO[..])
 }
 ''')
