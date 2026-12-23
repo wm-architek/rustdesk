@@ -99,6 +99,9 @@ pub fn core_main() -> Option<CoreMainAction> {
                 _is_quick_support = true;
             } else if arg == "--no-server" {
                 no_server = true;
+            } else if arg.is_empty() || arg.starts_with("-psn_") {
+                // abcDesk (macOS): al abrir la app con doble clic u `open`, LaunchServices puede pasar un argumento
+                // vacío (o el antiguo -psn_…); se ignora para que se abra la ventana principal.
             } else {
                 args.push(arg);
             }
