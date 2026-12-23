@@ -762,6 +762,7 @@ async fn test_nat_type_() -> ResultType<bool> {
         let server = if i == 0 { &*server1 } else { &*server2 };
         let mut socket =
             socket_client::connect_tcp_local(server, local_addr, CONNECT_TIMEOUT).await?;
+        secure_tcp(&mut socket, &get_key(true).await).await?;
         if i == 0 {
             // reuse the local addr is required for nat test
             local_addr = Some(socket.local_addr());
@@ -1323,11 +1324,12 @@ pub fn get_api_server(api: String, custom: String) -> String {
     if res.ends_with('/') {
         res.pop();
     }
-    if res.starts_with("https")
-        && res.ends_with(":21114")
-        && get_builtin_option(keys::OPTION_ALLOW_HTTPS_21114) != "Y"
-    {
-        return res.replace(":21114", "");
+    // abcDesk: la API del panel va siempre por HTTPS (también en el puerto 21114); nunca en claro.
+    if let Some(resto) = res.strip_prefix("http://") {
+        res = format!("https://{resto}");
+    }
+    if !res.is_empty() && !res.starts_with("https://") {
+        return "".to_owned();
     }
     res
 }
@@ -1351,9 +1353,9 @@ fn get_api_server_(api: String, custom: String) -> String {
             } else {
                 s
             };
-            return format!("http://{}:{}", s, config::RENDEZVOUS_PORT - 2);
+            return format!("https://{}:{}", s, config::RENDEZVOUS_PORT - 2);
         } else {
-            return format!("http://{}", s);
+            return format!("https://{}", s);
         }
     }
     "https://admin.rustdesk.com".to_owned()
@@ -1431,15 +1433,17 @@ pub fn get_audit_server(api: String, custom: String, typ: String) -> String {
 /// and the target URL belongs to the configured non-public API host.
 #[inline]
 fn should_use_raw_tcp_for_api(url: &str) -> bool {
-    get_builtin_option(keys::OPTION_USE_RAW_TCP_FOR_API) == "Y"
-        && !use_ws()
-        && is_tcp_proxy_api_target(url)
+    // abcDesk: nunca (ver can_fallback_to_raw_tcp).
+    let _ = url;
+    false
 }
 
 /// Check if we can attempt raw TCP proxy fallback for this target URL.
 #[inline]
 fn can_fallback_to_raw_tcp(url: &str) -> bool {
-    !use_ws() && is_tcp_proxy_api_target(url)
+    // abcDesk: la API va sólo por HTTPS validando el certificado del panel; no se desvía por hbbs.
+    let _ = url;
+    false
 }
 
 #[inline]
@@ -2338,14 +2342,12 @@ pub fn check_process(arg: &str, mut same_uid: bool) -> bool {
 }
 
 async fn secure_tcp_impl(conn: &mut Stream, key: &str, log_on_success: bool) -> ResultType<()> {
-    // Skip additional encryption when using WebSocket connections (wss://)
-    // as WebSocket Secure (wss://) already provides transport layer encryption.
-    // This doesn't affect the end-to-end encryption between clients,
-    // it only avoids redundant encryption between client and server.
-    if use_ws() {
-        return Ok(());
+    // abcDesk: el intercambio de llaves con el servidor es obligatorio (sin WebSocket ni modo en claro).
+    if key_exchange(conn, key, log_on_success).await? {
+        Ok(())
+    } else {
+        bail!("el servidor no completó el intercambio de llaves: no se envía nada sin cifrar");
     }
-    key_exchange(conn, key, log_on_success).await.map(|_| ())
 }
 
 /// The server's key exchange on `conn`. `Ok(true)` once the stream is encrypted. `Ok(false)`
@@ -2434,14 +2436,7 @@ async fn secure_tcp_silent(conn: &mut Stream, key: &str) -> ResultType<()> {
 /// `secure_tcp` keeps tolerating such a server, which the paths from before the exchange depend
 /// on. WebSocket is treated as `secure_tcp` treats it, as a transport that is encrypted already.
 pub async fn secure_tcp_required(conn: &mut Stream, key: &str) -> ResultType<()> {
-    if use_ws() {
-        return Ok(());
-    }
-    if key_exchange(conn, key, true).await? {
-        Ok(())
-    } else {
-        bail!("the rendezvous server did not complete the key exchange");
-    }
+    secure_tcp_impl(conn, key, true).await
 }
 
 #[inline]
@@ -2786,7 +2781,8 @@ pub fn verify_login(_raw: &str, _id: &str) -> bool {
 
 #[inline]
 pub fn is_udp_disabled() -> bool {
-    Config::get_option(keys::OPTION_DISABLE_UDP) == "Y"
+    // abcDesk: el registro con el servidor va siempre por TCP cifrado (el UDP no se cifra).
+    true
 }
 
 /// Run KCP with its congestion window (nc=0) instead of the turbo profile it has always shipped.

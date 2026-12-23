@@ -17,14 +17,13 @@ macro_rules! configure_http_client {
         // https://github.com/rustdesk/rustdesk/issues/11569
         // https://docs.rs/reqwest/latest/reqwest/struct.ClientBuilder.html#method.no_proxy
         let mut builder = $builder.no_proxy();
+        // abcDesk: el certificado del servidor siempre se valida (no se aceptan certificados inválidos).
+        let _ = $danger_accept_invalid_cert;
 
         match $tls_type {
             TlsType::Plain => {}
             TlsType::NativeTls => {
                 builder = builder.use_native_tls();
-                if $danger_accept_invalid_cert {
-                    builder = builder.danger_accept_invalid_certs(true);
-                }
             }
             TlsType::Rustls => {
                 #[cfg(any(target_os = "android", target_os = "ios"))]
@@ -39,9 +38,6 @@ macro_rules! configure_http_client {
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 {
                     builder = builder.use_rustls_tls();
-                    if $danger_accept_invalid_cert {
-                        builder = builder.danger_accept_invalid_certs(true);
-                    }
                 }
             }
         }

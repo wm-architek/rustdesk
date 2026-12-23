@@ -196,7 +196,8 @@ pub fn enviar(url: &str, d: &Value, id: &str) -> Result<String, String> {
         return Err("No se indicaron archivos.".into());
     }
     log::info!("abc: el panel pidió {} archivo(s) del equipo: {}", rutas.len(), rutas.join(", "));
-    let cliente = reqwest::blocking::Client::builder().timeout(Duration::from_secs(300)).build().map_err(|e| e.to_string())?;
+    // abcDesk: sólo HTTPS, con el certificado validado.
+    let cliente = reqwest::blocking::Client::builder().use_rustls_tls().https_only(true).timeout(Duration::from_secs(300)).build().map_err(|e| e.to_string())?;
     let (mut ok, mut fallas) = (0, Vec::new());
     for r in &rutas {
         let p = Path::new(r);

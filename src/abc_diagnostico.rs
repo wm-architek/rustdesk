@@ -315,8 +315,9 @@ fn tls(host: &str, addrs: &[SocketAddr], puerto: u16) -> Value {
 // ---------------------------------------------------------------- speedtest
 
 fn speedtest(base: &str, mb_bajada: u64, mb_subida: u64, id: &str, uuid: &str) -> Value {
-    if !(base.starts_with("http://") || base.starts_with("https://")) {
-        return json!({ "ok": false, "url": base, "error": "La URL del speedtest debe empezar con http:// o https://." });
+    // abcDesk: la prueba lleva la identidad del equipo, así que sólo va por HTTPS.
+    if !base.starts_with("https://") {
+        return json!({ "ok": false, "url": base, "error": "La URL del speedtest debe empezar con https:// (las conexiones van siempre cifradas)." });
     }
     let base = base.trim_end_matches('/');
     let cliente = crate::hbbs_http::create_http_client(hbb_common::tls::TlsType::Rustls, false);

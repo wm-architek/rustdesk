@@ -125,7 +125,8 @@ fn bucle(url: &str, id: &str, sesion: &str, token: &str, control: bool, max: Dur
     };
     #[cfg(feature = "vram")]
     capturador.set_output_texture(false);
-    let cliente = reqwest::blocking::Client::builder().timeout(Duration::from_secs(20)).build().ok();
+    // abcDesk: sólo HTTPS, con el certificado validado.
+    let cliente = reqwest::blocking::Client::builder().use_rustls_tls().https_only(true).timeout(Duration::from_secs(20)).build().ok();
     let Some(cliente) = cliente else { return "sin cliente HTTP".into() };
     let mut ultimo_hash = 0u64;
     let mut fallos = 0;
@@ -197,7 +198,8 @@ fn bucle(url: &str, id: &str, sesion: &str, token: &str, control: bool, max: Dur
 }
 
 fn enviar(url: &str, id: &str, sesion: &str, token: &str, _cuadro: Option<Vec<u8>>, error: &str) {
-    let _ = reqwest::blocking::Client::new()
+    let Ok(cliente) = reqwest::blocking::Client::builder().use_rustls_tls().https_only(true).build() else { return };
+    let _ = cliente
         .post(format!("{url}/api/abc/escritorio/cuadro"))
         .header("x-abc-id", id)
         .header("x-abc-uuid", crate::encode64(hbb_common::get_uuid()))

@@ -843,7 +843,7 @@ impl Client {
         }
         log::info!("rendezvous server: {}", rendezvous_server);
         let mut socket = socket?;
-        let mut my_addr = socket.local_addr();
+        let my_addr = socket.local_addr();
         let mut signed_id_pk = Vec::new();
         let mut relay_server = "".to_owned();
         let mut peer_addr = Config::get_any_listen_addr(true);
@@ -864,33 +864,11 @@ impl Client {
         // Counted from before the key exchange, so the exchange spends the UDP NAT test's own
         // wait rather than replacing it: the test runs beside both.
         let udp_nat_wait_from = Instant::now();
-        let mut exchanged = false;
-        if carries_offer {
-            // An offer puts both sides' ICE candidates, every interface address of both
-            // machines, on this socket, so it goes out only once the server's key exchange has
-            // encrypted it. When the server does not complete one, an hbbs from before the
-            // exchange, the offer is dropped and this becomes a punch without WebRTC, on a fresh
-            // socket since the failed exchange may have consumed a message on this one. Degrade
-            // to no WebRTC, never to WebRTC signalling in the clear.
-            match secure_tcp_required(&mut socket, &key).await {
-                Ok(()) => exchanged = true,
-                Err(err) => {
-                    log::warn!(
-                        "WebRTC signalling to {} cannot be encrypted, punching without WebRTC: {}",
-                        rendezvous_server,
-                        err
-                    );
-                    webrtc_offerer = None;
-                    socket = connect_tcp(&*rendezvous_server, CONNECT_TIMEOUT).await?;
-                    my_addr = socket.local_addr();
-                }
-            }
-        }
-        if !exchanged && legacy_secure {
-            secure_tcp(&mut socket, &key)
-                .await
-                .map_err(|e| anyhow!("Failed to secure tcp: {}", e))?;
-        }
+        let _ = carries_offer;
+        // abcDesk: todo lo que va al servidor se cifra; sin intercambio de llaves no se conecta.
+        secure_tcp_required(&mut socket, if key.is_empty() { config::RS_PUB_KEY } else { &key })
+            .await
+            .map_err(|e| anyhow!("Failed to secure tcp: {}", e))?;
         // A token or switch code has always taken this socket straight to the punch without
         // waiting for the UDP NAT test. The WebRTC exchange does not replace that wait, it only
         // spends part of the same budget, so what is left of it is waited out here and a result
@@ -1690,13 +1668,8 @@ impl Client {
         let sign_pk = match sign_pk {
             Some(v) => v,
             None => {
-                // No trusted peer identity (key-less deployment, or a blob that does not verify
-                // under our root), so no fingerprint binding is possible. Fall through like TCP's
-                // non-secure path with is_secured() false: bailing would only move the session to
-                // a relay that fails the same check and then runs in plaintext.
-                // send an empty message out in case server is setting up secure and waiting for first message
-                conn.send(&Message::new()).await?;
-                return Ok(option_pk);
+                // abcDesk: sin identidad verificada del otro equipo no hay cifrado de punta a punta: no se conecta.
+                bail!("No se pudo verificar la identidad del equipo remoto: la conexión sin cifrar no está permitida");
             }
         };
         match timeout(READ_TIMEOUT, conn.next()).await? {
@@ -1751,32 +1724,25 @@ impl Client {
                                 if is_webrtc {
                                     bail!("WebRTC handshake id mismatch (possible MITM)");
                                 }
-                                log::error!("Handshake failed: sign failure");
-                                conn.send(&Message::new()).await?;
+                                bail!("Handshake failed: sign failure (conexión sin cifrar no permitida)");
                             }
                         } else {
                             if is_webrtc {
                                 bail!("WebRTC peer identity could not be verified (refusing unbound channel)");
                             }
-                            // fall back to non-secure connection in case pk mismatch
-                            log::info!("pk mismatch, fall back to non-secure");
-                            let mut msg_out = Message::new();
-                            msg_out.set_public_key(PublicKey::new());
-                            conn.send(&msg_out).await?;
+                            bail!("Handshake failed: pk mismatch (conexión sin cifrar no permitida)");
                         }
                     } else {
                         if is_webrtc {
                             bail!("WebRTC handshake received an unexpected message type");
                         }
-                        log::error!("Handshake failed: invalid message type");
-                        conn.send(&Message::new()).await?;
+                        bail!("Handshake failed: invalid message type (conexión sin cifrar no permitida)");
                     }
                 } else {
                     if is_webrtc {
                         bail!("WebRTC handshake received a malformed message");
                     }
-                    log::error!("Handshake failed: invalid message format");
-                    conn.send(&Message::new()).await?;
+                    bail!("Handshake failed: invalid message format (conexión sin cifrar no permitida)");
                 }
             }
             None => {
@@ -1807,9 +1773,8 @@ impl Client {
                 .await
                 .with_context(|| "Failed to connect to rendezvous server")?;
 
-            if !key.is_empty() && (!token.is_empty() || !switch_code.is_empty()) {
-                secure_tcp(&mut socket, key).await?;
-            }
+            // abcDesk: siempre cifrado.
+            secure_tcp(&mut socket, if key.is_empty() { config::RS_PUB_KEY } else { key }).await?;
 
             ipv4 = socket.local_addr().is_ipv4();
             let mut msg_out = RendezvousMessage::new();
@@ -5405,7 +5370,9 @@ pub mod peer_online {
             bail!("Invalid server address: {}", rendezvous_server);
         }
         let online_server = format!("{}:{}", tmp[0], port - 1);
-        connect_tcp(online_server, CONNECT_TIMEOUT).await
+        let mut conn = connect_tcp(online_server, CONNECT_TIMEOUT).await?;
+        crate::secure_tcp(&mut conn, &crate::get_key(true).await).await?;
+        Ok(conn)
     }
 
     async fn query_online_states_(

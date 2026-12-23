@@ -263,8 +263,13 @@ pub async fn create_tcp_connection(
 /// Our signed identity goes out and, when `secure`, the controller's reply keys `stream`.
 /// Separate so it can be raced against the connection's eviction.
 async fn identity_handshake(stream: &mut Stream, secure: bool) -> ResultType<()> {
+    // abcDesk: el cifrado de punta a punta es obligatorio, lo pida o no el otro lado.
+    let _ = secure;
     let (sk, pk) = Config::get_key_pair();
-    if secure && pk.len() == sign::PUBLICKEYBYTES && sk.len() == sign::SECRETKEYBYTES {
+    if pk.len() != sign::PUBLICKEYBYTES || sk.len() != sign::SECRETKEYBYTES {
+        bail!("Sin par de llaves del equipo: no se puede cifrar la sesión");
+    }
+    {
         let mut sk_ = [0u8; sign::SECRETKEYBYTES];
         sk_[..].copy_from_slice(&sk);
         let sk = sign::SecretKey(sk_);
@@ -335,11 +340,12 @@ async fn identity_handshake(stream: &mut Stream, secure: bool) -> ResultType<()>
                         } else if pk.asymmetric_value.is_empty() {
                             Config::set_key_confirmed(false);
                             log::info!("Force to update pk");
+                            bail!("El otro equipo no aceptó el cifrado: sesión rechazada");
                         } else {
                             bail!("Handshake failed: invalid public sign key length from peer");
                         }
                     } else {
-                        log::error!("Handshake failed: invalid message type");
+                        bail!("Handshake failed: invalid message type (sesión sin cifrar rechazada)");
                     }
                 } else {
                     bail!("Handshake failed: invalid message format");
@@ -350,7 +356,9 @@ async fn identity_handshake(stream: &mut Stream, secure: bool) -> ResultType<()>
             }
         }
     }
-
+    if !stream.is_secured() && !stream.is_webrtc() {
+        bail!("Sesión sin cifrado de punta a punta: rechazada");
+    }
     Ok(())
 }
 

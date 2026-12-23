@@ -1631,6 +1631,9 @@ async fn check_id(
     )
     .await
     {
+        if crate::secure_tcp(&mut socket, &crate::get_key(true).await).await.is_err() {
+            return "Failed to connect to rendezvous server";
+        }
         let mut msg_out = Message::new();
         msg_out.set_register_pk(RegisterPk {
             old_id,

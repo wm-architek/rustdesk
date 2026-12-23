@@ -1,5 +1,5 @@
 diff --git a/src/config.rs b/src/config.rs
-index 3a84920..cfddf71 100644
+index 3a84920..c6c406a 100644
 --- a/src/config.rs
 +++ b/src/config.rs
 @@ -68,7 +68,8 @@ lazy_static::lazy_static! {
@@ -35,6 +35,24 @@ index 3a84920..cfddf71 100644
                  path.push(p);
                  return path;
              }
+@@ -2986,13 +2990,13 @@ pub fn option2bool(option: &str, value: &str) -> bool {
+ }
+ 
+ pub fn use_ws() -> bool {
+-    let option = keys::OPTION_ALLOW_WEBSOCKET;
+-    option2bool(option, &Config::get_option(option))
++    // abcDesk: sin WebSocket (ws:// no va cifrado); todo va por TCP con intercambio de llaves.
++    false
+ }
+ 
+ pub fn allow_insecure_tls_fallback() -> bool {
+-    let option = keys::OPTION_ALLOW_INSECURE_TLS_FALLBACK;
+-    option2bool(option, &Config::get_option(option))
++    // abcDesk: nunca se acepta un certificado inválido.
++    false
+ }
+ 
+ pub mod keys {
 @@ -3882,3 +3886,44 @@ mod tests {
          );
      }
@@ -80,3 +98,23 @@ index 3a84920..cfddf71 100644
 +        log::info!("abcDesk: configuración migrada desde {:?}", viejo);
 +    });
 +}
+diff --git a/src/verifier.rs b/src/verifier.rs
+index 9f62854..fe04b60 100644
+--- a/src/verifier.rs
++++ b/src/verifier.rs
+@@ -200,12 +200,9 @@ fn webpki_server_verifier(
+     Ok(verifier)
+ }
+ 
+-pub fn client_config(danger_accept_invalid_cert: bool) -> ResultType<ClientConfig> {
+-    if danger_accept_invalid_cert {
+-        client_config_danger()
+-    } else {
+-        client_config_safe()
+-    }
++pub fn client_config(_danger_accept_invalid_cert: bool) -> ResultType<ClientConfig> {
++    // abcDesk: el certificado del servidor siempre se valida.
++    client_config_safe()
+ }
+ 
+ pub fn client_config_safe() -> ResultType<ClientConfig> {

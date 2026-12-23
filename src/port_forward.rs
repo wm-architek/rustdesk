@@ -180,11 +180,11 @@ async fn connect_and_login(
     let mut trust = crate::trusted_devices::client::Session::new(
         &interface.get_lch().read().unwrap(), stream.is_secured(), pk.as_deref())?;
     interface.update_direct(Some(direct));
-    if !stream.is_secured() && !crate::common::is_direct_ip_access(id) {
-        if !confirm_insecure_connection(&interface, ui_receiver).await {
-            *close_port_forward = true;
-            return Ok(None);
-        }
+    // abcDesk: sin cifrado de punta a punta no se reenvía nada.
+    if !stream.is_secured() {
+        let _ = ui_receiver;
+        *close_port_forward = true;
+        bail!("Sesión sin cifrado de punta a punta: no permitida");
     }
     let mut buffer = Vec::new();
     let mut received = false;
@@ -433,11 +433,11 @@ async fn connect_and_login_mux(
     let mut trust = crate::trusted_devices::client::Session::new(
         &interface.get_lch().read().unwrap(), stream.is_secured(), pk.as_deref())?;
     interface.update_direct(Some(direct));
-    if !stream.is_secured() && !crate::common::is_direct_ip_access(id) {
-        if !confirm_insecure_connection(&interface, ui_receiver).await {
-            *close_port_forward = true;
-            return Ok(None);
-        }
+    // abcDesk: sin cifrado de punta a punta no se reenvía nada.
+    if !stream.is_secured() {
+        let _ = ui_receiver;
+        *close_port_forward = true;
+        bail!("Sesión sin cifrado de punta a punta: no permitida");
     }
     let mut buffer = Vec::new();
     let mut local_eof = false;
