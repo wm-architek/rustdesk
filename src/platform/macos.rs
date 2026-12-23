@@ -390,12 +390,14 @@ fn update_daemon_agent(agent_plist_file: String, update_source: UpdateSource) ->
 
 fn correct_app_name(s: &str) -> String {
     let mut s = s.to_owned();
-    if let Some(bundleid) = get_bundle_id() {
-        s = s.replace("com.carriez.rustdesk", &bundleid);
-    }
+    // abcDesk: el identificador del paquete se protege antes de cambiar «rustdesk», porque sigue siendo
+    // com.carriez.rustdesk y no debe quedar como com.carriez.abcdesk.
+    const MARCA: &str = "\u{0}ID_PAQUETE\u{0}";
+    let bundleid = get_bundle_id().unwrap_or_else(|| "com.carriez.rustdesk".to_owned());
+    s = s.replace("com.carriez.rustdesk", MARCA);
     s = s.replace("rustdesk", &crate::get_app_name().to_lowercase());
     s = s.replace("RustDesk", &crate::get_app_name());
-    s
+    s.replace(MARCA, &bundleid)
 }
 
 fn write_plist_atomically(path: &str, body: &str) -> ResultType<()> {

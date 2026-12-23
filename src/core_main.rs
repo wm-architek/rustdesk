@@ -121,10 +121,15 @@ pub fn core_main() -> Option<CoreMainAction> {
     }
     // abcDesk (macOS): el servicio y el ícono de la barra corren en un proceso propio (`--server`), así abcDesk
     // sigue disponible en la barra de menús aunque se cierre la ventana.
+    // Instalado en /Applications, además queda registrado para iniciarse al iniciar sesión (abc_autoinicio).
     #[cfg(target_os = "macos")]
-    if args.is_empty() && !crate::check_process("--server", false) {
-        hbb_common::allow_err!(crate::run_me(vec!["--server"]));
-        std::thread::sleep(std::time::Duration::from_millis(1500));
+    if args.is_empty() {
+        if crate::abc_autoinicio::asegurar() {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+        } else if !crate::check_process("--server", false) {
+            hbb_common::allow_err!(crate::run_me(vec!["--server"]));
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+        }
     }
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     if args.is_empty() {
@@ -413,10 +418,17 @@ pub fn core_main() -> Option<CoreMainAction> {
             return None;
         } else if args[0] == "--service" {
             log::info!("start --service");
+            // abcDesk: un cierre con la clave dura hasta el próximo inicio del equipo.
+            crate::abc_cierre::reanudar_tras_reinicio();
             crate::start_os_service();
             return None;
         } else if args[0] == "--server" {
             log::info!("start --server with user {}", crate::username());
+            crate::abc_cierre::reanudar_tras_reinicio();
+            #[cfg(target_os = "macos")]
+            if crate::abc_autoinicio::configurado() {
+                log::info!("abc: inicio automático configurado");
+            }
             #[cfg(target_os = "linux")]
             {
                 hbb_common::allow_err!(crate::platform::check_autostart_config());

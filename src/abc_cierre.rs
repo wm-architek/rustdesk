@@ -99,7 +99,8 @@ pub fn verificar(clave: &str) -> String {
 /// Cierra abcDesk por completo: detiene el servicio y termina los demás procesos de abcDesk del usuario.
 pub fn salir_completo() {
     log::info!("abc: cierre completo autorizado con la clave de administración");
-    crate::ui_interface::set_option(OPCION_CERRADO.to_owned(), "Y".to_owned());
+    // Se guarda la hora de inicio del equipo: al reiniciarlo, abcDesk vuelve a quedar activo (reanudar_tras_reinicio).
+    crate::ui_interface::set_option(OPCION_CERRADO.to_owned(), inicio_equipo().to_string());
     crate::ui_interface::set_option("stop-service".to_owned(), "Y".to_owned());
     std::thread::sleep(std::time::Duration::from_millis(800));
     #[cfg(target_os = "macos")]
@@ -130,9 +131,32 @@ pub fn salir_completo() {
 
 /// Al abrir abcDesk después de un cierre completo, se reanuda el servicio.
 pub fn reanudar_si_cerrado() {
-    if crate::ui_interface::get_option(OPCION_CERRADO) == "Y" {
+    if !crate::ui_interface::get_option(OPCION_CERRADO).is_empty() {
         crate::ui_interface::set_option(OPCION_CERRADO.to_owned(), "".to_owned());
         crate::ui_interface::set_option("stop-service".to_owned(), "".to_owned());
         log::info!("abc: servicio reanudado al abrir abcDesk");
+    }
+}
+
+/// Hora (segundos Unix) en que se inició el equipo.
+fn inicio_equipo() -> u64 {
+    hbb_common::sysinfo::System::new().boot_time()
+}
+
+/// Al iniciar el servicio: si abcDesk se cerró con la clave antes del último inicio del equipo, vuelve a quedar
+/// activo. Así un cierre dura sólo hasta reiniciar y el equipo siempre arranca con abcDesk en marcha. Corre en el
+/// proceso dueño de la configuración (`--server` en macOS/Linux, `--service` en Windows), por eso escribe directo.
+pub fn reanudar_tras_reinicio() {
+    let v = Config::get_option(OPCION_CERRADO);
+    if v.is_empty() {
+        return;
+    }
+    // «Y» es el formato anterior (sin hora): se trata como un cierre de un inicio previo.
+    let antes = v.parse::<u64>().unwrap_or(0);
+    // En Windows la hora de inicio se calcula desde el tiempo encendido y puede moverse unos segundos.
+    if inicio_equipo().abs_diff(antes) > 120 {
+        Config::set_option(OPCION_CERRADO.to_owned(), "".to_owned());
+        Config::set_option("stop-service".to_owned(), "".to_owned());
+        log::info!("abc: el equipo se reinició después del cierre con la clave; abcDesk vuelve a quedar activo");
     }
 }

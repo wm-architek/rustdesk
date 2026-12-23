@@ -75,6 +75,8 @@ mod abc_cierre;
 mod abc_escritorio;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod abc_perifericos;
+#[cfg(target_os = "macos")]
+mod abc_autoinicio;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod whiteboard;
