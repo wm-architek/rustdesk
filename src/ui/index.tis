@@ -314,7 +314,8 @@ class DatosEquipo: Reactor.Component {
                 {this.item("equipo", "Hostname", d.hostname)}
                 {this.item("dominio", "Dominio", dominio)}
                 {this.item("usuario", "Usuario", d.usuario)}
-                {this.item("ip", "Dirección IP", r.ip)}
+                {this.item("ip", "IP privada", r.ip)}
+                {this.item("ip", "IP pública", d.ipPublica || (d.hora ? "No disponible" : ""))}
                 {this.item("mac", "Dirección MAC", r.mac)}
                 {this.item("adaptador", "Adaptador de red", r.adaptador ? r.adaptador + (r.interfaz && r.adaptador != r.interfaz ? " (" + r.interfaz + ")" : "") : "")}
                 {r.wifi ? this.item("wifi", "Red Wi-Fi", r.ssid || "(no disponible)") : ""}

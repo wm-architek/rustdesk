@@ -150,6 +150,7 @@ fn recoger(sys: &mut System) -> Value {
         "mac": crate::abc_perifericos::info_mac(),
         "usuario": crate::platform::get_active_username(),
         "red": red,
+        "ipPublica": ip_publica(),
         "vpn": vpn(),
         "bateria": bat,
         "memoria": { "uso": redondear(mem), "usoTxt": un_decimal(mem), "usadaGb": un_decimal(gib(usada)), "totalGb": un_decimal(gib(total)) },
@@ -186,6 +187,29 @@ fn red() -> Value {
         "ssid": ssid,
         "puertaEnlace": i.gateway.as_ref().map(|g| g.ip_addr.to_string()),
     })
+}
+
+/// IP pública con que el equipo sale a internet. Primero la que ve el servidor abcDesk; si el servidor está en la
+/// misma red (ve una dirección privada), se consulta a api.ipify.org. `null` si no hay conexión.
+fn ip_publica() -> Value {
+    let api = crate::ui_interface::get_api_server();
+    if !api.is_empty() {
+        if let Ok(s) = crate::post_request_sync(format!("{api}/api/abc/mi-ip"), "{}".to_owned(), "") {
+            if let Ok(v) = serde_json::from_str::<Value>(&s) {
+                if v["publica"].as_bool() == Some(true) {
+                    if let Some(ip) = v["ip"].as_str().filter(|x| x.parse::<std::net::IpAddr>().is_ok()) {
+                        return json!(ip);
+                    }
+                }
+            }
+        }
+    }
+    let r = crate::http_request_sync("https://api.ipify.org?format=json".to_owned(), "GET".to_owned(), None, "{}".to_owned()).ok();
+    let cuerpo = r.and_then(|s| serde_json::from_str::<Value>(&s).ok()).and_then(|v| v["body"].as_str().map(|x| x.to_owned()));
+    cuerpo
+        .and_then(|b| serde_json::from_str::<Value>(&b).ok())
+        .and_then(|v| v["ip"].as_str().filter(|x| x.parse::<std::net::IpAddr>().is_ok()).map(|x| json!(x)))
+        .unwrap_or(Value::Null)
 }
 
 /// Nombre legible del adaptador y si es inalámbrico.
