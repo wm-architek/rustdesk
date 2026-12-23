@@ -212,6 +212,15 @@ fn ip_publica() -> Value {
         .unwrap_or(Value::Null)
 }
 
+/// Tipo de equipo para el panel: «servidor» (Windows Server y similares), «notebook» (tiene batería) o «escritorio».
+pub fn tipo_equipo() -> &'static str {
+    let os = hbb_common::sysinfo::System::new().long_os_version().unwrap_or_default().to_lowercase();
+    if os.contains("server") {
+        return "servidor";
+    }
+    if bateria()["presente"].as_bool() == Some(true) { "notebook" } else { "escritorio" }
+}
+
 /// Nombre legible del adaptador y si es inalámbrico.
 fn adaptador(i: &default_net::Interface) -> (String, bool) {
     #[cfg(target_os = "macos")]

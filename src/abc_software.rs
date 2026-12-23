@@ -391,7 +391,7 @@ pub async fn recibir_tareas(url_latido: &str, id: &str, tareas: Value) {
             let cuerpo = json!({ "id": id, "uuid": crate::encode64(hbb_common::get_uuid()), "tarea": tid, "ok": ok, "detalle": detalle });
             // Si el servidor no responde, el panel reenvía la tarea y el equipo vuelve a informar (sin registrar el fallo).
             let _ = crate::post_request_sync(format!("{}/api/abc/tarea", base(&url)), cuerpo.to_string(), "");
-            if !matches!(d["accion"].as_str(), Some("aviso") | Some("escritorio") | Some("diagnostico") | Some("mac_fija")) {
+            if !matches!(d["accion"].as_str(), Some("aviso") | Some("escritorio") | Some("diagnostico") | Some("mac_fija") | Some("listar_archivos") | Some("listar_logs") | Some("enviar_archivos")) {
                 std::thread::sleep(Duration::from_secs(2));
                 enviar_inventario(url, id);
             }
@@ -409,6 +409,15 @@ fn ejecutar(url_latido: &str, d: &Value) -> Result<String, String> {
     }
     if accion == "escritorio" {
         return crate::abc_escritorio::iniciar(url_latido, d, d["equipo"].as_str().unwrap_or_default());
+    }
+    if accion == "listar_archivos" {
+        return crate::abc_archivos::listar(url_latido, d, d["equipo"].as_str().unwrap_or_default());
+    }
+    if accion == "listar_logs" {
+        return crate::abc_archivos::listar_logs(url_latido, d, d["equipo"].as_str().unwrap_or_default());
+    }
+    if accion == "enviar_archivos" {
+        return crate::abc_archivos::enviar(url_latido, d, d["equipo"].as_str().unwrap_or_default());
     }
     if accion == "mac_fija" {
         return crate::abc_perifericos::fijar_mac(url_latido, d["equipo"].as_str().unwrap_or_default());

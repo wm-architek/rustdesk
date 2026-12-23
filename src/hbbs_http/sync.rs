@@ -139,6 +139,11 @@ async fn start_hbbs_sync_async() {
                 // But strangely, sometimes we can get the username before login,
                 // we may not be able to get the username before login after the next restart.
                 let mut v = crate::get_sysinfo();
+                // abcDesk: tipo de equipo (con batería = notebook) para el ícono del panel.
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                {
+                    v["abc_tipo"] = serde_json::json!(crate::abc_equipo::tipo_equipo());
+                }
                 let sys_username = v["username"].as_str().unwrap_or_default().to_string();
                 // Though the username comparison is only necessary on Windows,
                 // we still keep the comparison on other platforms for consistency.
